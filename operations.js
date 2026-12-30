@@ -4,7 +4,7 @@ const units='type="number" min="0" step="0.001" max="1000000" required';
 const positive=units.replace('min="0"','min="0.001"');
 const raw=()=>stock.filter(x=>!x.finished);
 function supplierPayments(p){
- return [{date:p.date,value:p.initialPaid??p.total},...moves.filter(m=>m.kind==='settlement'&&m.purchaseId===p.id)];
+ return [{date:p.date,method:p.method,value:p.initialPaid??p.total},...moves.filter(m=>m.kind==='settlement'&&m.purchaseId===p.id)];
 }
 function supplierBalance(p){
  return round(p.total-sumBy(supplierPayments(p),x=>x.value));
@@ -13,10 +13,10 @@ function paySupplier(p){
  const due=supplierBalance(p),payments=supplierPayments(p);
  const first=payments.map(x=>x.date).sort().at(-1);
  formView('دفعة للمورد · '+esc(p.supplier),field('تاريخ الدفع','date',today,dateInput()+' min="'+attr(first)+'"')+
-  field('المبلغ بالدرهم','value',due,'type="number" required step=".01" min=".01" max="'+due+'"'),d=>{
+  methodField()+field('المبلغ بالدرهم','value',due,'type="number" required step=".01" min=".01" max="'+due+'"'),d=>{
    if(+d.value<=0||+d.value>due)throw Error('تحقق من مبلغ الدفعة');
    return ['moves',{id:'pay-'+p.id+'-'+payments.length,kind:'settlement',purchaseId:p.id,date:d.date,
-    value:+d.value,version:1,created:Date.now(),supplier:p.supplier,lines:[]}];
+    method:d.method,value:+d.value,version:1,created:Date.now(),supplier:p.supplier,lines:[]}];
   });
 }
 const unitCost=x=>Number(x.cost||0);
@@ -30,7 +30,7 @@ function newOperation(){
  return linesForm(page===7);
 }
 function goFirst(target){
- if(kitchenOnly&&target===3)return show('<p>اطلب من مسؤول التسيير إضافة المنتج أولاً.</p>');
+ if(sectionLevel(target)!==2)return show('<p>اطلب من المسؤول إكمال البيانات المطلوبة أولاً.</p>');
  show('<h2>قبل المتابعة</h2><button id="start">'+({2:'أضف مادة للمخزون',3:'أضف منتجاً',5:'أضف وصفة للمنتج'})[target]+'</button>');
  $('#start').onclick=()=>{dialog.close();$('nav').children[target].click();$('#add').click()};
 }
@@ -57,7 +57,7 @@ function operations(){
    if(recipe)return `<section class="card"><h2>${esc(name)}</h2><small>مقادير وحدة واحدة · ${esc(product?.unit)}</small>
    ${ingredients(x).map(l=>row(esc(l.name),esc(l.amount)+' '+esc(l.unit))).join('')}
    ${row('تكلفة المواد',money(recipeCost(x)))}${row('هامش قبل المصاريف',money(product?.price-recipeCost(x)))}
-   <p>${esc(x.notes)}</p><div class="actions">${editable?button('تعديل','recipe',i)+(product&&!product.archived?button('إنتاج','make',i):''):''}</div></section>`;
+   <p>${esc(x.notes)}</p><div class="actions">${(editable?button('تعديل','recipe',i):'')+(allowed('production')===2&&product&&!product.archived?button('إنتاج','make',i):'')}</div></section>`;
    return `<section class="card"><small>${esc(x.date)} · ${esc(x.reference||x.id)}</small><h2>${esc(name)}</h2>
    ${buy?'':row('الكمية المنتجة',esc(x.qty)+' '+esc(x.unit))}
    ${x.lines.filter(l=>!l.output).map(l=>row(esc(l.name)+' · '+esc(l.amount)+' '+esc(l.unit),money(l.amount*l.cost))).join('')}
@@ -113,7 +113,7 @@ function linesForm(buy,recipe){
  (buy?supplierChoice()+field('مرجع الفاتورة','reference','','maxlength="60"')+movementDate():
  '<label>المنتج<select required name="product">'+choices.map(p=>opt(p.id,p.name+' · لكل '+p.unit,recipe?.id)).join('')+'</select></label><p>أدخل مقادير وحدة بيع واحدة. تُحوّل الكمية تلقائياً إلى وحدة المخزون.</p>')+
  '<div id="lines"></div><button type="button" id="plus">＋ مادة أخرى</button>'+
- (buy?field('المدفوع للمورد الآن (اتركه فارغاً للأداء الكامل)','initialPaid','',amount.replace('required','')):'')+
+ (buy?methodField()+field('المدفوع للمورد الآن (اتركه فارغاً للأداء الكامل)','initialPaid','',amount.replace('required','')):'')+
  field('ملاحظات','notes',recipe?.notes,'maxlength="300"')+'<div id="summary"></div>',d=>{
   const lines=read();
   lines.forEach(l=>quantity(l.amount,l.unit));

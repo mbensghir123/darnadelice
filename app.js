@@ -69,8 +69,8 @@ function refreshView(){
 }
 function render(){renderPage();syncUI()}
 function renderPage(){
- if(kitchenOnly&&![2,5,6,7].includes(page))page=2;
- if(!ownerMode&&page===8)page=0;
+ if(!sectionLevel(page))page=titles.findIndex((_,i)=>sectionLevel(i));
+ editable=sectionLevel(page)===2;
  const date=$('#day').value;
  const list=orders.filter(o=>o.date===date&&o.status!=='ملغى');
  const low=stock.filter(x=>x.qty<=x.min);
@@ -103,7 +103,7 @@ function reset(message=''){
  setDrawer(false);$('#toast').hidden=true;$('#dock').replaceChildren();
  $('#access').hidden=true;$('#access').onclick=null;$('#mode').textContent='';
  $('#google').disabled=false;
- documentStore=null;resetFinance();recipes=[];moves=[];products=[];clients=[];writeRemote=null;editable=false;generation++;stops.reverse().forEach(stop=>stop());stops=[];orders=[];stock=[];
+ clearAdmin();documentStore=null;resetFinance();recipes=[];moves=[];products=[];clients=[];writeRemote=null;editable=false;generation++;stops.reverse().forEach(stop=>stop());stops=[];orders=[];stock=[];
  $('dialog').close();$('#content').replaceChildren();$('#details').replaceChildren();
  $('#panel').hidden=true;$('#login').hidden=false;$('#notice').textContent=message;
  auth=null;
@@ -133,17 +133,18 @@ $('#google').onclick=async()=>{
  provider.setCustomParameters({prompt:'select_account'});
  const {user}=await a.signInWithPopup(auth,provider);
  const db=f.getFirestore(instance);
+ adminApi=managementStore(f,db,user.email);
  documentStore=orderDocuments(f,db,user.email);
  writeRemote=(key,item,extra)=>f.runTransaction(db,async tx=>{
   const changes=[[key,item],...extra];
-  if(key==='orders'||key==='expenses'){
+  if(['orders','expenses','products','clients','recipes','settings','staff','users'].includes(key)){
    const entry=f.doc(f.collection(db,'audit'));
    item.auditId=entry.id;
    changes.push(['audit',{id:entry.id,version:1,by:user.email,at:f.serverTimestamp(),source:key,recordId:item.id,snapshot:{...item}}]);
   }
   const movement=changes.find(([key])=>key==='moves')?.[1];
   if(movement){
-   movement.operator=user.uid;
+   movement.operator=user.uid;movement.at=f.serverTimestamp();
    if(!movement.operator)delete movement.operator;
    movement.deltas={};
    for(const [collection,doc] of changes){
@@ -156,10 +157,16 @@ $('#google').onclick=async()=>{
   }
   for(const [collection,doc] of changes){
    if(collection==='audit')continue;
+   if(collection==='users'){
+    const old=await tx.get(f.doc(db,collection,doc.id));
+    if((old.data()?.version||0)!==doc.version-1||old.exists()!==!!doc.existing)throw Error('conflict');
+    continue;
+   }
    const previous=await tx.get(f.doc(db,collection,doc.id));
    if(previous.exists()&&collection==='moves')throw Error('الحركة مسجلة من قبل. راجع الفاتورة أو الدفعة.');
    if((previous.data()?.version??0)!==doc.version-1)throw Error('conflict');
   }
+  if(financialWrite(key,item))await guardBook(f,db,tx,user.email,key,item);
   for(const [collection,doc] of changes)tx.set(f.doc(db,collection,doc.id),doc);
  });
  const fail=()=>{if(id===generation)reset('تعذّر الوصول. تحقق من الاتصال واعتماد البريد الإلكتروني.')};
@@ -171,20 +178,26 @@ $('#google').onclick=async()=>{
  const owner=snap.data().admin===true;
  const scope=!owner&&snap.data().kitchen===true;
  const edit=owner||snap.data().canEdit===true;
- if(subscribed&&(owner!==ownerMode||scope!==kitchenOnly||edit!==editable))return reset('تغيّرت صلاحياتك، سجّل الدخول من جديد.');
- ownerMode=owner;kitchenOnly=scope;editable=edit;
- [...$('nav').children].forEach((btn,i)=>btn.hidden=scope?![2,5,6,7].includes(i):i===8&&!owner);
+ const signature=JSON.stringify([owner,scope,edit,snap.data().rights]);
+ if(subscribed&&signature!==accessSignature)return reset('تغيّرت صلاحياتك، سجّل الدخول من جديد.');
+ accessSignature=signature;ownerMode=owner;kitchenOnly=scope;rights=owner?null:snap.data().rights||legacyRights(scope,edit);
+ if(!titles.some((_,i)=>sectionLevel(i)))return reset('لا توجد أقسام متاحة لهذا الحساب.');
+ editable=edit;
+ [...$('nav').children].forEach((btn,i)=>btn.hidden=!sectionLevel(i));
  $('#access').hidden=!owner;
- $('#access').onclick=owner?()=>manageAccess(f,db,id):null;
+ $('#access').onclick=owner?()=>adminPanel():null;
  if(!owner&&$('#team'))dialog.close();
  $('#mode').textContent=user.email+' · '+(owner?'المدير':editable?'تعديل':'قراءة فقط');
  if(subscribed)return;
  subscribed=true;
- const keys=['stock','products','recipes','moves'];
- if(!scope)keys.push('orders','clients');
- if(owner)keys.push('expenses');
+ const keys=['settings',...['stock','products','recipes','clients','orders'].filter(k=>allowed(k))];
+ const kinds=visibleMoves();
+ if(kinds.length)keys.push('moves');
+ if(owner)keys.push('expenses','funds','closings','books');
  for(const key of keys){
- stops.push(f.onSnapshot(f.collection(db,key),s=>{
+ const ref=f.collection(db,key);
+ const source=key==='moves'&&!owner&&snap.data().rights?f.query(ref,f.where('kind','in',kinds)):ref;
+ stops.push(f.onSnapshot(source,s=>{
  if(id!==generation)return;
  const data=s.docs.map(d=>({...d.data(),id:d.id}));
  if(key==='orders')orders=data.sort((a,b)=>b.id.localeCompare(a.id));
@@ -193,6 +206,10 @@ $('#google').onclick=async()=>{
  else if(key==='recipes')recipes=data;
  else if(key==='moves')moves=data;
  else if(key==='expenses')expenses=data;
+ else if(key==='funds')funds=data;
+ else if(key==='closings')closings=data;
+ else if(key==='books')book=data[0]||emptyBook();
+ else if(key==='settings')profile=byId(data,'project')||{};
  else stock=data;
  ready.add(key);
  if(ready.size===keys.length){if($('#panel').hidden)openPanel($('#mode').textContent);else refreshView()}
@@ -210,58 +227,4 @@ $('#google').onclick=async()=>{
   if(id===generation)reset(reason[e.code]||'تعذّر تسجيل الدخول. تحقق من الاتصال ثم حاول من جديد.');
  }
 };
-
-async function manageAccess(f,db,session){
- if(session!==generation||$('#access').hidden)return;
- show(`<section id="team"><h2>إدارة المستخدمين</h2>
- <p>المالية وإدارة الحسابات للمدير فقط. فريق المطبخ يشوف المخزون والوصفات والإنتاج والمشتريات وتكلفتها دون الزبناء والطلبات. فريق التسيير يشوف أيضاً الطلبات والتحصيلات.</p>
- <form><label>حساب Google<input type="email" required dir="ltr" maxlength="254"></label>
- <label>الصلاحية<select><option value="kread">المطبخ · قراءة</option><option value="kwrite">المطبخ · تعديل</option><option value="read">التسيير · قراءة</option><option value="write">التسيير · تعديل</option></select></label>
- <button disabled>اعتماد البريد</button></form><p role="status">جارٍ التحميل…</p><div id="members"></div></section>`);
- const panel=$('#team'),form=panel.querySelector('form'),status=panel.querySelector('[role=status]');
- const active=()=>session===generation&&panel.isConnected&&!$('#access').hidden;
- async function save(email,data,create=false){
-  if(!active())return;
-  panel.querySelectorAll('button').forEach(b=>b.disabled=true);
-  try{
-   const ref=f.doc(db,'users',email);
-   await f.runTransaction(db,async tx=>{
-    const existing=await tx.get(ref);
-    if(create&&existing.exists())throw Error('exists');
-    if(create)tx.set(ref,data);else tx.update(ref,data);
-   });
-   if(active()&&dialog.open)await manageAccess(f,db,session);
-  }catch(e){
-   status.textContent=e.message==='exists'?'البريد مسجّل من قبل.':'تعذّر الحفظ. تأكّد من الصلاحيات والاتصال.';
-   panel.querySelectorAll('button').forEach(b=>b.disabled=false);
-  }
- }
- form.onsubmit=e=>{
-  e.preventDefault();
-  const email=form.querySelector('input').value.trim().toLowerCase();
-  if(!/^[^ @/]+@[^ @/]+[.][^ @/]+$/.test(email)){status.textContent='راجع البريد الإلكتروني';return}
-  const scope=form.querySelector('select').value;
-  save(email,{active:true,canEdit:scope.endsWith('write'),kitchen:scope.startsWith('k')},true);
- };
- try{
-  const users=await f.getDocs(f.collection(db,'users'));
-  if(!active())return;
-  status.textContent='الحسابات المسجلة · '+users.size;
-  form.querySelector('button').disabled=false;
-  users.forEach(doc=>{
-   const u=doc.data(),el=document.createElement('div');
-   el.className='row';
-   el.innerHTML='<bdi>'+esc(doc.id)+'</bdi><small>'+(u.admin?'مدير':!u.active?'موقوف':(u.kitchen?'المطبخ · ':'التسيير · ')+(u.canEdit?'محرّر':'قراءة فقط'))+'</small>';
-   if(!u.admin){
-    for(const [label,patch] of [[u.kitchen?'نقل للتسيير':'حصر في المطبخ',{kitchen:!u.kitchen}],[u.active?'إيقاف':'تفعيل',{active:!u.active}],[u.canEdit?'للقراءة فقط':'السماح بالتعديل',{canEdit:!u.canEdit}]]){
-     const btn=document.createElement('button');btn.textContent=label;
-     btn.onclick=()=>save(doc.id,patch);el.append(btn);
-    }
-   }
-   $('#members').append(el);
-  });
- }catch{status.textContent='تعذّر تحميل المستخدمين.'}
-}
-
-
 

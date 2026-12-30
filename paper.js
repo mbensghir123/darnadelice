@@ -1,5 +1,5 @@
 // Use the same Arabic browser text shaping in the preview, print and downloaded document.
-async function renderSheets({order:o,contact,kind,date,number,part,small}){
+async function renderSheets({order:o,contact,kind,date,number,part,small,business=businessInfo()}){
  const logos=await Promise.all(['symbol.svg','wordmark.svg'].map(async src=>{
   const img=new Image();img.src=src;await img.decode();return img;
  }));
@@ -30,10 +30,10 @@ async function renderSheets({order:o,contact,kind,date,number,part,small}){
   text(paperTypes[kind],m,t-13,small?24:36,true,'left');
   text(number,m,t+19,small?14:18,true,'left',gray,W*.46);
   const contactY=t+s*.6+14;
-  text('العنوان  بركان',R,contactY,small?15:17,true,'right',gray);
-  const phoneX=R-(small?125:155);
+  text('العنوان  '+business.address,R,contactY,small?15:17,true,'right',gray,small?158:365);
+  const phoneX=m+(small?176:235);
   text('الهاتف',phoneX,contactY,small?15:17,false,'right',gray);
-  rect(phoneX-(small?152:190),contactY+6,small?100:130,1.5,'#cbbba6');
+  if(business.phone)text(business.phone,m,contactY,small?15:17,false,'left',gray,small?117:162);else rect(phoneX-(small?152:190),contactY+6,small?100:130,1.5,'#cbbba6');
   y=contactY+24;
   rect(m,y,W-2*m,40,cream,10);
   text('التاريخ  '+date,R-11,y+21,small?14:17,true,'right',ink,W*.38);
@@ -44,7 +44,7 @@ async function renderSheets({order:o,contact,kind,date,number,part,small}){
   if(kind!=='REC')for(const l of lines(contact.address,small?35:72)){text(l,R,y,16,false,'right',gray);y+=24}
   y+=10;
   rect(m,H-76,W-2*m,1,'#e8dfd3');
-  text('شكراً لثقتكم بدارنا ديليس',R,H-49,small?15:18,true);
+  text(business.footer,R,H-49,small?15:18,true,'right',ink,W-2*m-40);
   text(pages.length,m,H-49,15,false,'left',gray);
  }
  const delivery=kind==='BL';
@@ -100,7 +100,7 @@ async function renderSheets({order:o,contact,kind,date,number,part,small}){
   }
  }
  space(92);y+=36;
- text(delivery?'توقيع المستلم':'توقيع دارنا ديليس',R,y,16,true);
+ text(delivery?'توقيع المستلم':'توقيع '+business.name,R,y,16,true);
  rect(R-145,y+50,145,1,'#cbbba6');
  return pages;
 }

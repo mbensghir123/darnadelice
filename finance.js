@@ -3,10 +3,10 @@ const groups=['الكراء','الأجور','الكهرباء والماء','ا�
 const dateInput=()=> 'type="date" required max="'+today+'"';
 const sumBy=(list,f)=>round(list.reduce((s,x)=>s+Number(f(x)),0));
 function resetFinance(){
- expenses=[];startDate=today.slice(0,8)+'01';endDate=today;ledgerType='';
+ funds=[];closings=[];book=emptyBook();expenses=[];startDate=today.slice(0,8)+'01';endDate=today;ledgerType='';
 }
 function accountFields(o){
- return '<details class="account"><summary>تواريخ الأداء والتسليم وتكلفة المواد</summary>'+
+ return methodField()+'<details class="account"><summary>تواريخ الأداء والتسليم وتكلفة المواد</summary>'+
  field('تاريخ الدفعة أو الإرجاع عند تغيير المدفوع','paymentDate',today,dateInput())+
  field('تاريخ التسليم عند اختيار تم التسليم','deliveredOn',o.deliveredOn||(o.status==='تم التسليم'?o.date:today),dateInput())+
  field('تكلفة مواد الطلب كاملة بالدرهم','costInput',(o.manualCost||!o.tracked)?o.materialCost??'':'',amount.replace('required',''))+
@@ -18,7 +18,8 @@ function paymentsFor(o){
 function accountOrder(record,old){
  const delta=round(record.paid-(+old.paid||0));
  record.payments=[...paymentsFor(old)];
- if(delta)record.payments.push({date:record.paymentDate,value:delta});
+ if(delta)record.payments.push({date:record.paymentDate,value:delta,method:record.method});
+ delete record.method;
  delete record.paymentDate;
  if(record.status!=='تم التسليم')delete record.deliveredOn;
  if(delta&&record.payments.some(p=>p.date>record.payments.at(-1).date))throw Error('تاريخ الدفعة يسبق آخر حركة');
@@ -27,7 +28,7 @@ function expenseForm(old={}){
  const date=old.date||today;
  formView(old.id?'تعديل المصروف':'مصروف جديد',
  '<p>سجّل المصاريف المؤدّاة فقط. مشتريات المخزون محسوبة تلقائياً.</p>'+
- field('تاريخ الأداء','date',date,dateInput())+
+ field('تاريخ الأداء','date',date,dateInput())+methodField(old.method||(!old.id?'cash':'unknown'))+
  '<label>الصنف<select name="category">'+groups.map(g=>opt(g,g,old.category)).join('')+'</select></label>'+
  field('المبلغ بالدرهم','value',old.value,amount.replace('min="0"','min="0.01"'))+
  field('البيان أو مرجع الوصل','notes',old.notes,'maxlength="200"')+
@@ -57,9 +58,9 @@ function report(from,to){
  const closing=sumBy(orders.filter(o=>closedSale(o)&&(o.deliveredOn||o.date)<=to),o=>
   o.total-sumBy(returnsOf(o).filter(r=>r.date<=to),r=>r.amount)-sumBy(paymentsFor(o).filter(p=>p.date<=to),p=>p.value));
  const ledger=[
-  ...payments.map(p=>({type:p.value<0?'إرجاع':'تحصيل',date:p.date,desc:p.o.name+' · '+p.o.id,value:p.value,order:p.o})),
-  ...disbursed.map(({date,value,p})=>({type:'شراء',date,desc:p.supplier+' · '+(p.reference||p.id),value:-value})),
-  ...bills.map(e=>({type:'مصروف',date:e.date,desc:e.category+' · '+(e.notes||e.id),value:-e.value,expense:e}))
+  ...payments.map(p=>({method:p.method,type:p.value<0?'إرجاع':'تحصيل',date:p.date,desc:p.o.name+' · '+p.o.id,value:p.value,order:p.o})),
+  ...disbursed.map(({date,value,p,method})=>({method,type:'شراء',date,desc:p.supplier+' · '+(p.reference||p.id),value:-value})),
+  ...bills.map(e=>({method:e.method,type:'مصروف',date:e.date,desc:e.category+' · '+(e.notes||e.id),value:-e.value,expense:e}))
  ].sort((a,b)=>b.date.localeCompare(a.date));
  return {payable,credits,closing,delivered,missing,sales,costs,bills,spending,bought,income,due,ledger,
   profit:missing.length?null:round(sales-costs-spending),cash:round(income-bought-spending)};
@@ -70,19 +71,19 @@ function finance(){
  const net=r.profit===null?'غير مكتمل':money(r.profit);
  const distribution=groups.map(g=>[g,sumBy(r.bills.filter(e=>!e.voided&&e.category===g),e=>e.value)]).filter(a=>a[1]).sort((a,b)=>b[1]-a[1]);
  const issues=r.missing.map((o,i)=>'<button data-fix="'+i+'">'+esc(o.name)+' · '+esc(o.id)+'</button>').join('');
- const summary=[['صافي المبيعات',r.sales],['رصيد الديون نهاية الفترة',r.closing],['تكلفة المواد المعروفة',r.costs],['المصاريف',r.spending],['الربح التقديري',r.profit],['صافي التحصيلات',r.income],['دفعات الموردين',r.bought],['ديون الموردين',r.payable],['صافي السيولة',r.cash],['باقي التحصيل حالياً للطلبات المسلّمة',r.due]];
+ const summary=[['صافي المبيعات',r.sales],['رصيد الديون نهاية الفترة',r.closing],['تكلفة المواد المعروفة',r.costs],['المصاريف',r.spending],['نتيجة التشغيل التقديرية',r.profit],['صافي التحصيلات',r.income],['دفعات الموردين',r.bought],['ديون الموردين',r.payable],['صافي الحركة التشغيلية',r.cash],['باقي التحصيل حالياً للطلبات المسلّمة',r.due]];
  $('#content').innerHTML=`<section class="finance">
  <div class="tools"><select id="period" aria-label="الفترة"><option value="">اختر الفترة</option><option value="day">اليوم</option><option value="month">هذا الشهر</option><option value="year">هذه السنة</option></select>
  <label>من <input type="date" id="from" value="${startDate}" max="${today}"></label>
  <label>إلى <input type="date" id="to" value="${endDate}" max="${today}"></label>
- <button id="apply">عرض</button><button id="csv">تصدير CSV</button><button id="paper">طباعة / PDF</button></div>
+ <button id="apply">عرض</button><button id="csv">تصدير CSV</button><button id="paper">طباعة</button><button id="financialPdf">PDF</button><button id="xlsx">Excel</button></div>
  <p id="rangeError" role="alert"></p>
  ${title('chart','التقرير المالي','<small><bdi>'+startDate+' — '+endDate+'</bdi> · بالدرهم</small>')}
  <div class="cards">
- ${metric('cash','الربح التقديري',net,r.missing.length?'تكاليف ناقصة · '+r.missing.length:'بعد المواد والمصاريف')}
+ ${metric('cash','نتيجة التشغيل التقديرية',net,r.missing.length?'تكاليف ناقصة · '+r.missing.length:'بعد المواد والمصاريف')}
  ${metric('bag','صافي المبيعات',money(r.sales),'طلبات مسلّمة · '+r.delivered.length)}
  ${metric('time','المصاريف',money(r.spending),'دون مشتريات المخزون')}
- ${metric('box','صافي السيولة',money(r.cash),'المقبوض ناقص المدفوع')}
+ ${metric('box','سيولة التشغيل',money(r.cash),'قبل التمويل والاستثمار والسحب')}
  </div>
  ${issues?'<section class="card warning">تكلفة المواد ناقصة لهاد الطلبات. افتح الطلب وأكمل التكلفة من التعديل باش يتحسب الربح.<div class="actions">'+issues+'</div></section>':''}
  <div class="split"><section class="card">${title('cash','حركة السيولة')}
@@ -99,11 +100,12 @@ function finance(){
  <small>المبيعات حسب تاريخ التسليم. عند غياب تواريخ التسليم أو الأداء القديمة يُستعمل تاريخ الطلب. تُخصم تكلفة المواد مرة واحدة عند البيع.</small>
  <details><summary>تفاصيل المبيعات والتكاليف</summary>${r.delivered.map((o,i)=>'<button class="sale" data-sale="'+i+'">'+esc(o.name)+' · '+esc(o.id)+' | '+money(o.total)+' | التكلفة '+(o.materialCost==null?'ناقصة':money(o.materialCost))+'</button>').join('')}</details></section>
  <section class="card">${title('cash','سجل الحركات','<select id="ledger" aria-label="نوع الحركة">'+['','تحصيل','إرجاع','شراء','مصروف'].map(k=>opt(k,k||'جميع الحركات',ledgerType)).join('')+'</select>')}<div id="entries"></div></section></section>`;
+ renderTreasury(r,summary);
  function entries(){
   $('#entries').innerHTML=r.ledger.map((x,i)=>{
    if(ledgerType&&x.type!==ledgerType)return '';
    const voided=x.expense?.voided;
-   return `<div class="entryRow ${voided?'voided':''}"><small>${esc(x.date)}</small><span>${x.type}${voided?' ملغى':''}</span><span>${esc(x.desc)}</span><bdi class="${x.value<0?'out':'in'}">${money(x.value)}</bdi>${x.order||editable&&x.expense?'<button data-entry="'+i+'">'+(x.order?'الطلب':'تعديل')+'</button>':''}</div>`;
+   return `<div class="entryRow ${voided?'voided':''}"><small>${esc(x.date)}</small><span>${methodName(x.method)} · ${x.type}${voided?' ملغى':''}</span><span>${esc(x.desc)}</span><bdi class="${x.value<0?'out':'in'}">${money(x.value)}</bdi>${x.order||editable&&x.expense?'<button data-entry="'+i+'">'+(x.order?'الطلب':'تعديل')+'</button>':''}</div>`;
   }).join('')||'<p class="empty">لا توجد حركات</p>';
   document.querySelectorAll('[data-entry]').forEach(b=>b.onclick=()=>{
    const x=r.ledger[b.dataset.entry];if(x.order)detailsOf(x.order);else expenseForm(x.expense);
@@ -129,8 +131,8 @@ function finance(){
   ['تاريخ التسليم','الطلب','الزبون','البيع','التكلفة'],
   ...r.delivered.map(o=>[o.deliveredOn||o.date,o.id,o.name,o.total,o.materialCost??'ناقصة']),[],
   ['تاريخ الإرجاع','الطلب','قيمة الإرجاع','التكلفة المعكوسة'],...r.credits.map(r=>[r.date,r.order.id,r.amount,r.cost]),[],
-  ['التاريخ','نوع الحركة','البيان','الصافي','الحالة'],
-  ...r.ledger.map(x=>[x.date,x.type,x.desc,x.expense?.voided?0:x.value,x.expense?.voided?'ملغى':'مسجل'])
+  ['التاريخ','نوع الحركة','الحساب','البيان','الصافي','الحالة'],
+  ...r.ledger.map(x=>[x.date,x.type,methodName(x.method),x.desc,x.expense?.voided?0:x.value,x.expense?.voided?'ملغى':'مسجل'])
  ]);
 }
 function downloadFinance(rows){

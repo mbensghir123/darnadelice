@@ -5,6 +5,7 @@ function editOrder(o={},preset){
  const legacy=o.id&&!o.lines;
  if(!legacy&&(!people.length||!catalogue.length)){
   const target=people.length?3:4;
+  if(sectionLevel(target)!==2)return show('<p>اطلب من المسؤول إضافة الزبون أو المنتج أولاً.</p>');
   show('<h2>قبل إنشاء الطلب</h2><button id="first">أضف '+(target===3?'منتجاً':'زبوناً')+' أولاً</button>');
   $('#first').onclick=()=>{dialog.close();$('nav').children[target].click();editRecord()};
   return;

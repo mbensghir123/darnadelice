@@ -21,10 +21,11 @@ function formView(heading,body,submit){
   const session=generation;
   button.disabled=true;
   try{
-   if(!editable)throw Error('ما عندكش صلاحية التعديل');
+
    const data=Object.fromEntries(new FormData(form));
    for(const k in data)data[k]=data[k].trim();
    const [key,item,extra=[]]=submit(data);
+   if(!ownerMode&&allowed(key==='moves'?({purchase:'purchases',production:'production'}[item.kind]||'stock'):key)!==2)throw Error('ما عندكش صلاحية التعديل');
    if(!writeRemote)throw Error("offline");
    await writeRemote(key,item,extra);
    if(generation!==session)return;
@@ -66,7 +67,7 @@ function directory(){
    const balance=valid.reduce((s,o)=>s+outstanding(o),0);
    return `<section class="card record"><div class="client"><i>${product?thumbnail(x):esc(x.name[0])}</i><span><b>${esc(x.name)}</b><small><bdi>${esc(product?x.category:x.phone||'بدون هاتف')}</bdi></small></span></div>
    ${product?row(money(x.price),'لكل '+esc(x.unit)):row('الطلبات · '+valid.length,'المتبقي '+money(balance))}
-   <div class="actions">${editable?'<button data-edit="'+i+'">تعديل</button>':''}${!product?'<button data-history="'+i+'">سجل الطلبات</button>':''}${editable&&!x.archived?'<button data-new="'+i+'">＋ طلب</button>':''}</div></section>`;
+   <div class="actions">${editable?'<button data-edit="'+i+'">تعديل</button>':''}${!product&&allowed('orders')?'<button data-history="'+i+'">سجل الطلبات</button>':''}${allowed('orders')===2&&!x.archived?'<button data-new="'+i+'">＋ طلب</button>':''}</div></section>`;
   }).join('')||'<p class="card empty">لا توجد نتائج</p>';
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editRecord(list[b.dataset.edit]));
   document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>editOrder({},list[b.dataset.new]));
@@ -102,9 +103,9 @@ function detailsOf(o){
  row('التوصيل',money(o.fee||0))+row('المجموع',money(o.total))+(returnsOf(o).length?row('بعد الإرجاع',money(netSale(o))):'')+row('المدفوع',money(o.paid))+row('المتبقي',o.status==='ملغى'?'—':money(outstanding(o)))+
  returnsOf(o).map(r=>row('إرجاع · '+esc(r.date),money(r.amount),esc(r.reason))).join('')+
  (closedSale(o)&&!o.tracked?'<p>طلب قديم. راجع تسوية المخزون يدوياً قبل أي إرجاع.</p>':'')+
- (editable&&o.tracked&&o.lines.some(l=>returnedQty(o,l.id)<l.qty)?'<button id="returnOrder">إرجاع منتجات</button>':'')+
- '<p>'+esc(o.notes)+'</p><div class="actions">'+(editable?'<button id="modify">تعديل الطلب</button>':'')+'<button id="print">الوثائق والطباعة</button>'+(ownerMode?'<button id="changes">سجل التعديلات</button>':'')+'</div>');
- if(editable){$('#modify').hidden=o.status==='ملغى';$('#modify').onclick=()=>editOrder(o)}
+ (allowed('orders')===2&&o.tracked&&o.lines.some(l=>returnedQty(o,l.id)<l.qty)?'<button id="returnOrder">إرجاع منتجات</button>':'')+
+ '<p>'+esc(o.notes)+'</p><div class="actions">'+(allowed('orders')===2?'<button id="modify">تعديل الطلب</button>':'')+'<button id="print">الوثائق والطباعة</button>'+(ownerMode?'<button id="changes">سجل التعديلات</button>':'')+'</div>');
+ if(allowed('orders')===2){$('#modify').hidden=o.status==='ملغى';$('#modify').onclick=()=>editOrder(o)}
  if($('#returnOrder'))$('#returnOrder').onclick=()=>returnOrder(o);
  $('#print').onclick=()=>documentPanel(o);
  if($('#changes'))$('#changes').onclick=()=>historyPanel(o);

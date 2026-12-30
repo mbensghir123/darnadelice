@@ -1,0 +1,30 @@
+@media screen{
+.treasury{margin:18px 0 26px}
+.treasury .sectionTitle{margin:0 0 12px}
+.treasury .actions{margin:0}
+.wallets,.bookGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.wallet{background:linear-gradient(130deg,#ffc845,#fff0ad);color:#512815;padding:20px;border-radius:22px;position:relative;overflow:hidden;box-shadow:var(--soft)}
+.wallet.bank{background:linear-gradient(120deg,#a3e5d1,#dcfbeb);color:#104b3e}
+.wallet.unknown{background:linear-gradient(120deg,#e4ddf4,#f7f3ff);color:#4b3968}
+.wallet>span,.wallet>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:bold}
+.wallet>div{justify-content:space-between;font-size:14px;margin-top:14px;padding-top:12px;border-top:1px solid #51281520}
+.wallet small{color:inherit}
+.wallet strong{font:700 clamp(22px,2vw,32px) Arial,Tajawal;margin:12px 0 3px;overflow-wrap:anywhere}
+.wallet:after{content:"";position:absolute;width:85px;height:85px;top:-36px;left:-32px;border-radius:50%;box-shadow:0 0 0 14px #ffffff30,0 0 0 31px #ffffff24;pointer-events:none}
+.balanceLine{margin:16px 0 3px}.balanceLine b{color:#216d56}
+.bookGrid{grid-template-columns:1fr 1fr;margin:16px 0}
+.bookGrid h2{font:700 18px Tajawal}
+.treasury summary{font-weight:bold;color:var(--espresso)}
+.treasury .row{font-size:15px;overflow-wrap:anywhere}
+.treasury .row span:last-child{margin-right:auto}
+#financialPdf,#xlsx{font:bold 14px Arial;background:#e2f6ed;color:#1b6449}
+#financialPdf{color:#88361b;background:#ffebe0}
+#closeReview{padding:10px;background:#fff8db;border-radius:14px;margin:12px 0}
+@media(max-width:800px){
+ .wallets,.bookGrid{grid-template-columns:1fr;gap:10px}
+ .wallet{padding:15px}.wallet strong{font-size:24px}
+ .wallet>div{padding-top:8px;margin-top:8px}
+ .finance .tools label{max-width:46%}
+ .finance .tools label input{min-width:0;max-width:100%}
+}}
+@media print{.wallet{break-inside:avoid}.wallet bdi{margin:0 10px}.treasury .actions{display:none}}

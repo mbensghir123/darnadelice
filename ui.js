@@ -15,8 +15,8 @@ navItems.forEach((b,i)=>{
 $('#toggle').innerHTML=glyph('menu');
 $('#logout').innerHTML=glyph('exit')+'<span>تسجيل الخروج</span>';
 $('#logout').title='تسجيل الخروج';
-$('#access').innerHTML=glyph('people')+'<span>المستخدمون</span>';
-$('#access').title='المستخدمون';
+$('#access').innerHTML=glyph('people')+'<span>الإدارة</span>';
+$('#access').title='الإدارة';
 $('#lookup').insertAdjacentHTML('afterbegin',glyph('search'));
 function setDrawer(open){
  const small=mobileUI.matches;
@@ -60,7 +60,7 @@ function palette(alerts){
     result(alerts?(o.date<today?'تأخر التسليم':'تسليم اليوم'):'الطلبات',o.name+' · '+o.id,[o.date,o.status,o.items].join(' · '),()=>detailsOf(o));
    for(const x of alerts?restock():stock)
     result(alerts?'تحتاج للتزويد':'المخزون',x.name,x.qty+' '+x.unit,()=>{dialog.close();visit(2,x.name)});
-   if(!alerts&&!kitchenOnly)for(const i of [3,4])for(const x of i===3?products:clients)
+   if(!alerts)for(const i of [3,4].filter(i=>sectionLevel(i)))for(const x of i===3?products:clients)
     if(!x.archived)result(titles[i],x.name,x.category||x.phone||'',()=>{dialog.close();visit(i,x.name)});
   }
   $('#matches').innerHTML=hits.map(({group,text,sub},i)=>'<button data-hit="'+i+'"><span>'+esc(group)+'</span><b>'+esc(text)+'</b><small>'+esc(sub)+'</small></button>').join('')||'<p class="empty">'+(alerts&&!q?'لا توجد طلبات مستحقة أو مواد تحتاج للتزويد':'لا توجد نتائج')+'</p>';
@@ -96,9 +96,9 @@ function syncUI(){
  const count=pending().length+restock().length;
  $('#bell').innerHTML=glyph('bell')+(count?'<sup>'+count+'</sup>':'');
  $('#bell').title='التنبيهات · '+count;
- const links=kitchenOnly?[2,5,6,7]:[0,1,2,3];
+ const links=navItems.map((_,i)=>i).filter(i=>!navItems[i].hidden).slice(0,4);
  $('#dock').innerHTML=links.map(i=>'<button class="'+(page===i?'chosen':'')+'">'+navItems[i].innerHTML+'</button>').join('')+'<button>'+glyph('menu')+'المزيد</button>';
- [...$('#dock').children].forEach((b,j)=>b.onclick=()=>j===4?setDrawer(true):visit(links[j]));
+ [...$('#dock').children].forEach((b,j)=>b.onclick=()=>j===links.length?setDrawer(true):visit(links[j]));
  if(!page){
   drawRevenue();
   const low=restock();
@@ -127,7 +127,7 @@ function syncUI(){
   if(low.length)$('#viewStock').textContent='عرض النواقص ←';
   $('.orders .sectionTitle').insertAdjacentHTML('beforeend','<button id="seeOrders">كل الطلبات ←</button>');
   $('#seeOrders').onclick=()=>visit(1);
-  if(editable&&!stock.length&&!products.length&&!orders.length){
+  if(allowed('stock')===2&&!stock.length&&!products.length&&!orders.length){
    $('.orders .empty').innerHTML='<b>جهّز أول طلب</b><p>سجّل المواد والمنتجات، ثم أضف الوصفة وسجّل الإنتاج.</p><button id="startStock">إضافة أول مادة</button>';
    $('#startStock').onclick=()=>{visit(2);$('#add').click()};
   }

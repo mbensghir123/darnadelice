@@ -81,12 +81,12 @@ function returnOrder(o){
  lines.map((l,i)=>field(esc(l.name)+' · '+esc(l.unit),'q'+i,0,'type="number" required min="0" step="'+(l.unit==='قطعة'?1:0.001)+'" max="'+precise(l.qty-returnedQty(o,l.id))+'"')).join('')+
  '<label>حالة المنتجات<select name="condition"><option value="damaged">تالف أو غير صالح للبيع</option><option value="restock">سليم ويعود للمخزون</option></select></label>'+
  (o.fee&&!returnsOf(o).some(r=>r.fee)?'<label class="tick"><input type="checkbox" name="fee"> ردّ مصاريف التوصيل</label>':'')+
- field('سبب الإرجاع','reason')+'<div id="summary"></div>',d=>{
+ methodField()+field('سبب الإرجاع','reason')+'<div id="summary"></div>',d=>{
   const {items,amount,refund,fee}=calc();
   if(!items.length||!d.reason)throw Error('حدّد الكمية وسبب الإرجاع');
   if([...paymentsFor(o),...returnsOf(o)].some(x=>x.date>d.date))throw Error('التاريخ يسبق آخر حركة');
   const next={...o,version:(o.version||0)+1,paid:round(o.paid-refund),payments:[...paymentsFor(o)]};
-  if(refund)next.payments.push({date:d.date,value:-refund});
+  if(refund)next.payments.push({date:d.date,value:-refund,method:d.method});
   const restock=d.condition==='restock';
   const changes=restock?items.map(l=>changeFinished(l,l.qty,l.unitCost)):[];
   const restored=id=>returnsOf(o).filter(r=>r.restock).reduce((n,r)=>n+(byId(r.lines,id)?.qty||0),0);

@@ -1,0 +1,43 @@
+@media screen{
+dialog:has(#team){width:min(820px,96vw);padding:24px}
+dialog:has(#team) #close{float:left}
+#team h2{padding-top:5px}
+.adminTabs,.adminRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.adminTabs{padding-bottom:17px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.adminTabs button{flex:1 0 auto;font-size:14px;padding:10px;background:#fff5d9;border:0}
+.adminTabs [aria-pressed=true],#personAdd{background:var(--espresso);color:white}
+.adminRow{justify-content:space-between;border-bottom:1px solid var(--line);padding:12px 0}
+.adminRow>div{min-width:0;flex:1;font-weight:bold}
+.adminContact{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:12px}
+#team .adminContact input{min-width:0}
+#team input[type=checkbox]{accent-color:var(--espresso);width:18px;height:18px;margin:0}
+#team .accessGrid label{display:flex;align-items:center;justify-content:space-between;background:#faf8f3;padding:9px 12px;border-radius:13px}
+#team .accessGrid select{margin:0;width:55%;padding:8px 10px;appearance:auto;font-weight:bold;background:#fff;color:#795746}
+#team .accessGrid [data-level="2"]{background:#def7e9;color:#145d49;border-color:#c1e6d4}
+#team .accessGrid [data-level="1"]{background:#eeeaff;color:#544095;border-color:#dfd6ff}
+#team #requires{background:#fff4d5;border-radius:13px;padding:10px 15px;font-size:14px}
+#team .adminRow{border-radius:15px;margin:10px 0;padding:15px;background:#faf9f6;border:1px solid var(--line)}
+#team .adminRow:nth-child(odd){background:#fff9ea}
+#team small{display:block;margin-top:4px;font-size:14px;font-weight:500}
+#team label.tick{display:flex;align-items:center}
+.accessGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px 15px;margin:12px 0}
+#team [role=alert]{color:#98300c;margin:9px 0}
+#team summary{border-bottom:1px solid var(--line);font-weight:bold}
+#team pre{white-space:pre-wrap;font:13px/1.7 Arial;text-align:left;background:#f9f6ef;padding:12px}
+#logFind{width:65%;margin-inline-end:2%}
+#logSource{max-width:33%}
+#team button{min-height:40px}
+#team p{line-height:1.8}
+#team .restoreList{max-height:35vh;overflow:auto}
+#team .restoreList label{border-bottom:1px solid var(--line);padding:10px 2px}
+@media(max-width:580px){
+ .adminContact{grid-template-columns:1fr;gap:0}
+ #team .accessGrid label{display:block}
+ #team .accessGrid select{width:100%;margin-top:7px;padding:8px 3px}
+ dialog:has(#team){padding:15px}
+ .adminTabs button{flex:1 1 30%;font-size:13px;padding:9px 4px}
+ #team h2{font-size:21px}
+ #team select{font-size:14px}
+ #logFind,#logSource{width:100%;max-width:100%;margin:4px 0}
+}
+}

@@ -18,7 +18,7 @@ function orderDocuments(f,db,email){
     const seq=((await tx.get(counter)).data()?.last||0)+1;
     attempted=seq;
     tx.set(counter,{last:seq,orderId:o.id});
-    tx.set(ref,{year,seq,at:f.serverTimestamp(),by:email,order:original,phone:contact?.phone||'',address:contact?.address||''});
+    tx.set(ref,{business:businessInfo(),year,seq,at:f.serverTimestamp(),by:email,order:original,phone:contact?.phone||'',address:contact?.address||''});
    });
    for(let n=0;n<4;n++){
     try{await reserve();break}
@@ -87,8 +87,8 @@ function documentPanel(o){
     inv=create?await documentStore.issue(o):await documentStore.get(o.id);
     if(!live())return;
     if(!inv){
-     note.textContent=editable?'سيتم تخصيص رقم نهائي وحفظ نسخة ثابتة من الطلب عند الإصدار.':'لم تُصدر الفاتورة بعد. تواصل مع مسؤول التسيير.';
-     issue.hidden=!editable;return;
+     note.textContent=allowed('orders')===2?'سيتم تخصيص رقم نهائي وحفظ نسخة ثابتة من الطلب عند الإصدار.':'لم تُصدر الفاتورة بعد. تواصل مع مسؤول التسيير.';
+     issue.hidden=allowed("orders")!==2;return;
     }
    }
    const order=inv?.order||o,contact=inv||byId(clients,order.clientId)||{},part=paid[payment.selectedIndex];
@@ -96,7 +96,7 @@ function documentPanel(o){
    const date=inv?stamp(inv.at):kind==='REC'?part.date:kind==='BL'?(order.deliveredOn||localDay()):order.date;
    const changed=inv&&order.version!==(byId(orders,o.id)||o).version;
    note.textContent=changed?'نسخة الإصدار الأصلية. تغيّر الطلب بعدها، راجع السجل قبل المشاركة.':kind==='REC'?'هذا الوصل يخص الدفعة المحددة فقط.':kind==='BL'?'سند تسليم دون أسعار.':inv?'نسخة ثابتة بتاريخ الإصدار.':'';
-   doc={kind,order,contact,part,date,number,small};
+   doc={kind,order,contact,part,date,number,small,business:inv?(inv.business||defaultBusiness):businessInfo()};
    const pages=await renderSheets(doc);
    if(!live())return;
    box.append(...pages);box.dataset.size=size.value;
@@ -121,7 +121,7 @@ function documentPanel(o){
   try{window.print()}finally{style.remove();document.body.classList.remove('printingDoc')}
  };
  $('#sendDoc').onclick=async()=>{
-  const title='دارنا ديليس · '+paperTypes[doc.kind]+' '+doc.number;
+  const title=doc.business.name+' · '+paperTypes[doc.kind]+' '+doc.number;
   try{
    if(navigator.canShare?.({files:[file]})){
     msg.textContent='اختر WhatsApp ثم المحادثة من قائمة المشاركة.';
