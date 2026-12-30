@@ -111,7 +111,7 @@ function syncUI(){
     const vals=Array.from({length:7},(_,j)=>sumBy(payments.filter(x=>x.date===dateAt($('#day').value,j-6)),x=>x.value));
     const min=Math.min(0,...vals),span=Math.max(0,...vals)-min||1;
     const points=vals.map((v,j)=>[j*12,27-24*(v-min)/span].join(',')).join(' ');
-    el.insertAdjacentHTML('beforeend','<svg class="spark" viewBox="0 0 72 30" aria-label="صافي آخر سبعة أيام"><polyline fill="none" stroke="#ffda71" stroke-width="2.5" stroke-linejoin="round" points="'+points+'"/></svg>');
+    el.insertAdjacentHTML('beforeend','<svg class="spark" viewBox="0 0 72 30" aria-label="صافي آخر سبعة أيام"><polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" points="'+points+'"/></svg>');
     return;
    }
    const [a,b]=counts[i];
@@ -139,18 +139,25 @@ function drawRevenue(){
  const vals=days.map(d=>sumBy(receipts.filter(x=>x.date===d),x=>x.value));
  const hi=Math.max(0,...vals),lo=Math.min(0,...vals),span=hi-lo||1;
  const X=i=>100*i/(rangeDays-1),Y=v=>92-84*(v-lo)/span;
- const path=vals.map((v,i)=>[X(i),Y(v)].join(',')).join(' L');
+ // Smooth joins that stay inside the two adjacent daily values.
+ const path=vals.map((v,i)=>{
+  if(!i)return '0,'+Y(v);
+  const mid=(X(i-1)+X(i))/2;
+  return ' C'+mid+','+Y(vals[i-1])+' '+mid+','+Y(v)+' '+X(i)+','+Y(v);
+ }).join('');
+ const scale=hi===lo?'':Array.from({length:5},(_,i)=>'<bdi class="axis" style="top:'+(8+21*i)+'%">'+Number((hi-span*i/4).toFixed(2)).toLocaleString('en-US',{notation:'compact',maximumFractionDigits:2})+'</bdi>').join('');
  const short=d=>d.slice(5).split('-').reverse().join('/');
- const graph='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="honey" x2="0" y2="1"><stop stop-color="#ffbd27" stop-opacity=".52"/><stop offset="1" stop-color="#ffdc82" stop-opacity=".04"/></linearGradient></defs><path fill="url(#honey)" d="M'+path+' L100,'+Y(0)+' H0 Z"/><path d="M0 '+Y(0)+' H100" stroke="#cfc1ae" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/><path d="M'+path+'" stroke="#d07a07" fill="none" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-width="3"/></svg>';
+ const graph='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="honey" x2="0" y2="1"><stop stop-color="#ffbd27" stop-opacity=".52"/><stop offset="1" stop-color="#ffdc82" stop-opacity=".04"/></linearGradient></defs><path fill="url(#honey)" d="M'+path+' L100,'+Y(0)+' H0 Z"/><path d="M0 '+Y(0)+' H100" stroke="#cfc1ae" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/><path d="M'+path+'" stroke="#ed900e" fill="none" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-width="3.5"/></svg>';
  const points=vals.map((v,i)=>'<button style="left:'+X(i)+'%;top:'+Y(v)+'%" aria-label="'+days[i]+' · '+money(v)+'"></button>').join('');
  const ticks=days.map((d,i)=>Array.from({length:7},(_,n)=>Math.round(n*(rangeDays-1)/6)).includes(i)?'<span style="left:'+X(i)+'%">'+short(d)+'</span>':'').join('');
  $('.revenue').innerHTML=title('chart','صافي التحصيلات','<select aria-label="مدة الرسم" id="range">'+[7,14,30].map(n=>'<option value="'+n+'" '+(rangeDays===n?'selected':'')+'>'+n+(n===7?' أيام':' يوماً')+'</option>').join('')+'</select>')+
- '<strong>'+money(sumBy(vals,v=>v))+'</strong><output id="reading"></output><div class="plot">'+graph+points+ticks+'</div>';
+ '<strong>'+money(sumBy(vals,v=>v))+'</strong><output id="reading"></output><div class="plot">'+scale+graph+points+ticks+'</div>';
  $('#range').onchange=e=>{rangeDays=Number(e.target.value);drawRevenue();$('#range').focus()};
  const nodes=[...document.querySelectorAll('.plot button')];
  function read(i){
   nodes.forEach((b,k)=>b.classList.toggle('point',k===i));
   $('#reading').textContent=short(days[i])+'  ·  '+money(vals[i]);
+  $('.plot').style.setProperty('--cursor',X(i)+'%');
  }
  nodes.forEach((b,i)=>b.onfocus=b.onmouseenter=b.onclick=()=>read(i));read(rangeDays-1);
 }

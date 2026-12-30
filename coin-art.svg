@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112">
+<defs>
+<linearGradient id="face" x1=".2" x2=".7" y2="1"><stop stop-color="#ffe397"/><stop offset=".58" stop-color="#ffa41e"/><stop offset="1" stop-color="#c05c00"/></linearGradient>
+<linearGradient id="edge" x2=".9" y2=".6"><stop stop-color="#ffa41e"/><stop offset="1" stop-color="#c05c00"/></linearGradient>
+<linearGradient id="white" x2=".7" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#ffe397"/></linearGradient>
+<linearGradient id="gold" x2=".3" y2="1"><stop stop-color="#fff8ad"/><stop offset=".5" stop-color="#ffd24c"/><stop offset="1" stop-color="#ff9414"/></linearGradient>
+<filter id="blur" x="-50%" y="-90%" width="200%" height="280%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+<ellipse cx="55" cy="95" rx="32" ry="5" fill="#c05c00" opacity=".32" filter="url(#blur)"/>
+<g transform="rotate(-12 56 53)" stroke-linejoin="round" stroke-linecap="round"><rect x="14" y="29" width="80" height="57" rx="13" fill="url(#edge)"/>
+<rect x="17" y="32" width="72" height="21" rx="10" fill="#8f4217"/>
+<g transform="rotate(24 60 51)"><rect x="30" y="18" width="53" height="53" rx="5" fill="#3e9566"/><rect x="34" y="16" width="52" height="55" rx="5" fill="#94ddb1"/><path stroke="#4aab83" fill="none" stroke-width="3" d="M40 22h40v30H40z"/><circle cx="60" cy="38" r="10" fill="#45aa80"/></g>
+<rect x="12" y="38" width="82" height="50" rx="12" fill="url(#face)" stroke="#ffdc79" stroke-width="2"/>
+<rect x="62" y="54" width="35" height="20" rx="10" fill="#ce6807"/><rect x="62" y="51" width="35" height="20" rx="10" fill="url(#white)"/><circle cx="73" cy="61" r="5" fill="url(#edge)"/>
+<circle cx="28" cy="74" r="18" fill="#c67300"/><circle cx="26" cy="71" r="17" fill="url(#gold)" stroke="#fff8b4" stroke-width="2"/><circle cx="26" cy="71" r="12" fill="none" stroke="#e69a0c" stroke-width="2"/><path d="M26 64l5 7-5 7-5-7z" fill="#d58000"/></g>
+<path fill="white" d="M15 16q1 8 7 9-6 1-7 9-1-8-7-9 6-1 7-9M94 8q1 6 6 7-5 0-6 7-1-7-6-7 5-1 6-7"/></svg>

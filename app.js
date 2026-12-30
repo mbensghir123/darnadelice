@@ -41,7 +41,7 @@ function orderTile(o,i){
  const state=o.status==='تم التسليم'?'done':o.status==='جاهز للتسليم'?'ready':'';
  const due=outstanding(o);
  return `<button class="orderTile" data-i="${i}">
- <span class="line"><bdi>${esc(o.id)}</bdi><span class="tag ${state}">${returnsOf(o).length?'مرتجع':esc(o.status)}</span></span>
+ <span class="line"><bdi>${esc(o.id)}</bdi><span data-stage="${states.indexOf(o.status)}" class="tag ${state}">${returnsOf(o).length?'مرتجع':esc(o.status)}</span></span>
  <span class="client"><i>${esc(Array.from(o.name||'?')[0])}</i><span><b>${esc(o.name)}</b><small>${esc(o.items)}</small></span></span>
  <span class="line price"><b>${money(netSale(o))}</b><small>${o.status==='ملغى'?'ملغى':due>0?'باقي '+money(due):'مدفوع بالكامل'}</small></span>
  <span class="line more">${page===1?esc(o.date):"تفاصيل الطلب"} ${glyph('arrow')}</span></button>`;
