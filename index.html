@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar-MA" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>دارنا ديليس | إدارة المشروع</title><link rel="stylesheet" href="style.css">
-<link rel="icon" href="symbol.svg"><body>
+<title>دارنا ديليس | إدارة المشروع</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="ui.css"><meta name="theme-color" content="#ffdf76">
+<link rel="manifest" href="app.webmanifest"><link rel="icon" href="symbol.svg"><body>
 <template id="brand"><div class="brand"><img src="symbol.svg" alt="دارنا ديليس"></div></template>
 <main id="login">
 <section class="entry"><div class="box"><div class="mark"></div>
@@ -12,10 +12,10 @@
 </div></section>
 </main>
 <main id="panel" hidden>
-<aside><div class="identity"><img src="symbol.svg" alt=""><img src="wordmark.svg" alt="دارنا ديليس"></div><small>إدارة المشروع</small><nav></nav><button id="logout">تسجيل الخروج ←</button></aside>
-<article><header><b>دارنا ديليس &nbsp; / &nbsp; <span id="current"></span></b><small id="mode"></small><button id="access" hidden>المستخدمون</button><input type="date" aria-label="تاريخ العرض" id="day"></header>
+<button id="shade" hidden aria-label="إغلاق القائمة"></button><aside id="side"><button id="dismiss" aria-label="إغلاق القائمة">×</button><div class="identity"><img src="symbol.svg" alt=""><img src="wordmark.svg" alt="دارنا ديليس"></div><small>إدارة المشروع</small><nav></nav><small id="mode"></small><button id="logout">تسجيل الخروج</button></aside>
+<article><header><button id="toggle" aria-controls="side" aria-label="القائمة"></button><b>دارنا ديليس &nbsp; / &nbsp; <span id="current"></span></b><button id="lookup" aria-label="البحث الشامل"><span>بحث سريع…</span><kbd dir="ltr">Ctrl K</kbd></button><button id="bell" aria-label="التنبيهات"></button><button id="access" hidden>المستخدمون</button><input type="date" aria-label="تاريخ العرض" id="day"></header>
 <div class="screen"><section class="banner"><small id="dateText"></small><h1 id="heading"></h1><button id="add">＋ طلب جديد</button></section>
-<div id="content" aria-live="polite"></div></div></article></main>
+<div id="content" aria-live="polite"></div></div></article><div id="dock"></div><div id="toast" role="status" hidden></div></main>
 <dialog><button id="close" class="light">إغلاق ×</button><div id="details"></div></dialog>
-<script src="config.js"></script><script src="app.js"></script><script src="fulfillment.js"></script><script src="phase2.js"></script><script src="choices.js"></script><script src="order-editor.js"></script><script src="operations.js"></script><script src="finance.js"></script></body></html>
+<script src="config.js"></script><script src="app.js"></script><script src="fulfillment.js"></script><script src="phase2.js"></script><script src="choices.js"></script><script src="order-editor.js"></script><script src="operations.js"></script><script src="finance.js"></script><script src="ui.js"></script></body></html>
 

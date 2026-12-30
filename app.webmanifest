@@ -1,0 +1,18 @@
+{
+  "name": "دارنا ديليس | إدارة المشروع",
+  "short_name": "دارنا ديليس",
+  "start_url": "./",
+  "scope": "./",
+  "dir": "rtl",
+  "lang": "ar-MA",
+  "display": "standalone",
+  "background_color": "#fff9e7",
+  "theme_color": "#ffdf76",
+  "icons": [
+    {
+      "src": "symbol.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

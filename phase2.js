@@ -29,7 +29,7 @@ function formView(heading,body,submit){
    await writeRemote(key,item,extra);
    if(generation!==session)return;
    if(key==='orders')$('#day').value=item.date;
-   dialog.close();if(key==='orders'&&page===1&&item.version===1)render();else refreshView();
+   dialog.close();savedToast();if(key==='orders'&&page===1&&item.version===1)render();else refreshView();
   }catch(err){
    error.textContent=err.message==='conflict'?'تغيّرت البيانات. أعد فتح البطاقة.':/^[\u0600-\u06ff]/.test(err.message)?err.message:'تعذّر الحفظ. تحقق من الاتصال والصلاحيات.';
   }finally{button.disabled=false}
@@ -48,10 +48,11 @@ function editRecord(record={}){
  (record.id?'<label class="tick"><input type="checkbox" name="archived" '+(record.archived?'checked':'')+'> أرشفة وإخفاء من الطلبات الجديدة</label>':''),data=>{
   if(!data.name||product&&(!data.category||!data.unit))throw Error('أكمل الحقول المطلوبة');
   if(product&&record.id&&record.unit!==data.unit&&(byId(recipes,record.id)||byId(stock,'ready-'+record.id)))throw Error('الوحدة مرتبطة بوصفة أو مخزون جاهز. أضف منتجاً مستقلاً للوحدة الجديدة.');
-  if(product)data.price=Number(data.price);
+  if(product){data.price=Number(data.price);if(!data.photo)delete data.photo}
   else if(data.phone&&!/^\+?[\d ()-]{7,20}$/.test(data.phone))throw Error('تحقق من رقم الهاتف');
   return [product?'products':'clients',{...data,id:record.id||keyOf(product?'P':'C'),archived:!!data.archived,version:(record.version||0)+1}];
  });
+ if(product)photoField(record);
 }
 function directory(){
  const product=page===3,rows=product?products:clients;
@@ -63,7 +64,7 @@ function directory(){
   $('.tiles').innerHTML=list.map((x,i)=>{
    const valid=product?[]:historyOf(x).filter(o=>o.status!=='ملغى');
    const balance=valid.reduce((s,o)=>s+outstanding(o),0);
-   return `<section class="card record"><div class="client"><i>${product?glyph('box'):esc(x.name[0])}</i><span><b>${esc(x.name)}</b><small><bdi>${esc(product?x.category:x.phone||'بدون هاتف')}</bdi></small></span></div>
+   return `<section class="card record"><div class="client"><i>${product?thumbnail(x):esc(x.name[0])}</i><span><b>${esc(x.name)}</b><small><bdi>${esc(product?x.category:x.phone||'بدون هاتف')}</bdi></small></span></div>
    ${product?row(money(x.price),'لكل '+esc(x.unit)):row('الطلبات · '+valid.length,'المتبقي '+money(balance))}
    <div class="actions">${editable?'<button data-edit="'+i+'">تعديل</button>':''}${!product?'<button data-history="'+i+'">سجل الطلبات</button>':''}${editable&&!x.archived?'<button data-new="'+i+'">＋ طلب</button>':''}</div></section>`;
   }).join('')||'<p class="card empty">لا توجد نتائج</p>';
@@ -78,15 +79,15 @@ function directory(){
  $('#query').oninput=$('#filter').onchange=draw;draw();
 }
 function orderDirectory(){
- return '<div class="tools"><input type="search" id="query" placeholder="رقم الطلب، الزبون، المنتج"><select aria-label="حالة الطلب" id="filter"><option value="">كل الحالات</option>'+states.map(s=>opt(s,s)).join('')+'</select><label class="tick"><input type="checkbox" id="allDays"> جميع التواريخ</label></div><section class="orders"><div id="orderTitle"></div><div class="tiles"></div></section>';
+ return '<div class="tools"><input type="search" id="query" placeholder="رقم الطلب، الزبون، المنتج"><select aria-label="حالة الطلب" id="filter"><option value="">كل الحالات</option><option value="pending">بانتظار التسليم</option>'+states.map(s=>opt(s,s)).join('')+'</select><label class="tick"><input type="checkbox" id="allDays"> جميع التواريخ</label></div><section class="orders"><div id="orderTitle"></div><div class="tiles"></div></section>';
 }
 function bindOrders(){
  function draw(){
   const q=$('#query').value.trim().toLowerCase(),state=$('#filter').value,all=$('#allDays').checked;
-  const list=orders.filter(o=>(all||o.date===$('#day').value)&&(!state||state===o.status)&&[o.id,o.name,o.items].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
+  const list=orders.filter(o=>(all||o.date===$('#day').value)&&(!state||state===o.status||state==='pending'&&!['تم التسليم','ملغى'].includes(o.status))&&[o.id,o.name,o.items].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
   $('#orderTitle').innerHTML=title('bag',all?'جميع الطلبات':'طلبات التاريخ المحدد','<span class="count">'+list.length+'</span>');
   $('.tiles').innerHTML=list.map(orderTile).join('')||'<p class="card empty">لا توجد طلبات مطابقة</p>';
-  bindTiles(list);
+  bindTiles(list);orderTabs();
  }
  $('#query').oninput=$('#filter').onchange=$('#allDays').onchange=draw;draw();
 }

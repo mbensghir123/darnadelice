@@ -49,7 +49,7 @@ function orderTile(o,i){
 const total=list=>list.reduce((s,o)=>s+Number(o.paid||0),0);
 const row=(a,b,c='')=>'<div class="row"><span>'+a+'</span><span>'+b+'</span>'+c+'</div>';
 $('nav').innerHTML=titles.map((t,i)=>`<button><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="${icons[i]}"/></svg>${t}</button>`).join('');
-[...$('nav').children].forEach((b,i)=>b.onclick=()=>{page=i;render()});
+[...$('nav').children].forEach((b,i)=>b.onclick=()=>{page=i;setDrawer(false);render();window.scrollTo(0,0)});
 $('#day').onchange=()=>{if(!$('#day').value)$('#day').value=today;render()};
 $('#close').onclick=()=>$('dialog').close();
 function openPanel(mode){
@@ -67,7 +67,8 @@ function refreshView(){
  }
  for(const s of ['#query','#find'])$(s)?.oninput?.();
 }
-function render(){
+function render(){renderPage();syncUI()}
+function renderPage(){
  if(kitchenOnly&&![2,5,6,7].includes(page))page=2;
  if(!ownerMode&&page===8)page=0;
  const date=$('#day').value;
@@ -82,29 +83,24 @@ function render(){
  if(page===8)return finance();
  if(page===2||page>=5)return operations();
  if(page>=3)return directory();
- const inventory=items=>items.map(material).join('')||'<p class="empty">لا توجد مواد لعرضها</p>';
  const table=page===0?`<section class="orders">${title('bag',date===today?'طلبات اليوم':'طلبات '+esc(date),'<span class="count">'+list.length+'</span>')}
  <div class="tiles">${list.map(orderTile).join('')||'<p class="card empty">لا توجد طلبات لهذا التاريخ</p>'}</div></section>`:"";
- const week=Array.from({length:7},(_,i)=>dateAt(date,i-6));
- const receipts=orders.flatMap(paymentsFor);
- const values=week.map(d=>sumBy(receipts.filter(p=>p.date===d),p=>p.value));
- const signed=values.some(v=>v<0);
- const chart=values.map((v,i)=>`<div class="bar ${v<0?'negative':''}"><bdi>${+v.toFixed(2)}</bdi><span><i style="height:${Math.abs(v)*(signed?68:138)/Math.max(1,...values.map(Math.abs))}px"></i></span>${week[i].slice(5).split('-').reverse().join('/')}</div>`).join('');
+ const net=sumBy(orders.flatMap(paymentsFor).filter(p=>p.date===date),p=>p.value);
  const delivered=list.filter(o=>o.status==='تم التسليم').length;
  const metrics=`<div class="cards">
- ${metric('cash','صافي التحصيلات',money(values[6]),'بعد الإرجاعات')}
+ ${metric('cash','صافي التحصيلات',money(net),'بعد الإرجاعات')}
  ${metric('bag','عدد الطلبات',list.length,'تم تسليم '+delivered+' من '+list.length)}
  ${metric('time','بانتظار التسليم',list.length-delivered,'جاهز للتسليم · '+list.filter(o=>o.status==='جاهز للتسليم').length)}
  ${metric('box','تحتاج للتزويد',low.length,'من أصل '+stock.length+' مواد بالمخزون')}</div>`;
  $('#content').innerHTML=page===1?orderDirectory():
- metrics+`<div class="split"><section class="card revenue">${title('chart','المبالغ المحصّلة','<small>آخر 7 أيام</small>')}<strong>${money(values.reduce((a,b)=>a+b,0))}</strong><div class="chart ${signed?'signed':''}">${chart}</div></section>
- <section class="card alerts">${title('box','تنبيهات المخزون','<button id="viewStock">عرض الكل ←</button>')}${low.length?inventory(low.slice(0,3)):'<p class="empty">لا توجد تنبيهات</p>'}</section></div>`+table;
- if($('#viewStock'))$('#viewStock').onclick=()=>{$('nav').children[2].click();window.scrollTo(0,0)};
+ metrics+`<div class="split"><section class="card revenue"></section>
+ <section class="card alerts">${title('box','تنبيهات المخزون','<button id="viewStock">عرض الكل ←</button>')}</section></div>`+table;
  if(page===1)bindOrders();
  else bindTiles(list);
 }
 $('#add').onclick=()=>page===8?expenseForm():page===2||page>=5?newOperation():page>=3?editRecord():editOrder();
 function reset(message=''){
+ setDrawer(false);$('#toast').hidden=true;$('#dock').replaceChildren();
  $('#access').hidden=true;$('#access').onclick=null;$('#mode').textContent='';
  $('#google').disabled=false;
  resetFinance();recipes=[];moves=[];products=[];clients=[];writeRemote=null;editable=false;generation++;stops.reverse().forEach(stop=>stop());stops=[];orders=[];stock=[];
