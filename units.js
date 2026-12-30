@@ -153,3 +153,62 @@ function measurementLine(form,available,buy,saved,preview){
   }catch(error){out.textContent=error.message;out.classList.add('incomplete');throw error}
  };
 }
+
+function stockPriceMarkup(){
+ return '<section class="stockPrice"><label>وحدة الثمن<select name="priceUnit" required></select></label>'+
+ '<label><span class="costTitle"></span><input name="cost" type="number" required min="0" step="any"></label>'+
+ '<output aria-live="polite"></output></section>';
+}
+function bindStockPrice(form,x){
+ const e=form.elements,box=form.querySelector('.stockPrice'),out=box.querySelector('output');
+ const unit=()=>x?.unit||e.unit.value;
+ const packing=()=>x?x.pack:packData(Object.fromEntries(new FormData(form)),unit());
+ const price=e.cost,select=e.priceUnit;
+ let lastValue,base=unitCost(x||{}),signature,previousBase,previousOuter;
+ function options(){
+  const u=unit(),outer=x?x.pack?.outer:e.outer.value,inner=x?x.pack?.inner:outer&&e.inner.value;
+  const keys=[...new Set([outer,inner,...conversions(u).keys()].filter(Boolean))];
+  const next=JSON.stringify(keys);
+  if(signature===next)return;
+  const same=previousBase===u&&previousOuter===outer&&keys.includes(select.value);
+  const selected=same?select.value:outer||u;
+  if(signature&&!same){base=0;price.value='0'}
+  select.innerHTML=keys.map(k=>opt(k,unitTitle(k),selected)).join('');
+  signature=next;previousBase=u;previousOuter=outer;
+ }
+ function read(){
+  const ratios=packRatios(unit(),packing()),ratio=ratios.get(select.value);
+  if(!ratio||!price.value||!Number.isFinite(price.valueAsNumber)||price.valueAsNumber<0)throw Error('أدخل ثمناً صالحاً');
+  const value=base??(price.valueAsNumber/ratio);
+  if(!Number.isFinite(value)||value>9999999)throw Error('تحقق من ثمن وحدة المخزون');
+  return value;
+ }
+ function update(){
+  lastValue=null;options();
+  box.querySelector('.costTitle').textContent='ثمن '+unitTitle(select.value)+' بالدرهم';
+  e.qty.parentElement.firstChild.textContent='الكمية الفعلية ('+unitTitle(unit())+')';
+  e.min.parentElement.firstChild.textContent='الحد الأدنى ('+unitTitle(unit())+')';
+  try{
+   const p=packing(),ratios=packRatios(unit(),p);
+   if(base!==null)price.value=String(precise(base*ratios.get(select.value)));
+   const value=read();lastValue=value;
+   const show=[...new Set([p?.outer,p?.inner,unit(),...ratios.keys()].filter(Boolean))];
+   out.replaceChildren();
+   for(const k of show){
+    if(k===select.value||k===unit()&&p?.inner&&ratios.get(p.inner)===1)continue;
+    const line=document.createElement('div');
+    line.textContent='ثمن '+unitTitle(k)+' · '+unitPrice(value*ratios.get(k));
+    out.append(line);
+   }
+  }catch(err){out.textContent=err.message}
+ }
+ price.oninput=()=>{base=null;update()};
+ select.oninput=()=>{base=lastValue??0;update()};
+ form.addEventListener('input',ev=>{
+  if(ev.target===e.unit||ev.target.closest('.packConfig'))update();
+
+ });
+ form.addEventListener('change',ev=>{if(ev.target===e.unit)update()});
+ form.readCost=read;
+ update();
+}

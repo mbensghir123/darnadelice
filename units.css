@@ -17,3 +17,9 @@
 .measureCard,.packConfig{padding:10px}
 .packDetails{grid-template-columns:minmax(0,1fr)}
 }
+
+.stockPrice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:#fff8e5;border:1px solid #eed498;border-radius:16px;padding:14px;margin-block:12px}
+.stockPrice label,.stockPrice :is(input,select){min-width:0;width:100%;margin:0}
+.stockPrice output{grid-column:1/-1;display:grid;gap:5px;border-radius:12px;padding:10px 14px;background:#e5f5ea;color:#155a43;font-weight:700;font-size:14px}
+.stockPrice output:empty{display:none}
+@media(max-width:480px){.stockPrice{grid-template-columns:minmax(0,1fr)}}

@@ -95,17 +95,19 @@ function stockForm(x){
  const stockEditor=formView(x?'تسوية الجرد · '+esc(x.name):'إضافة مادة',
  (x?'<p>الرصيد الحالي '+x.qty+' '+esc(x.unit)+'</p>':field('اسم المادة','name')+unitChoice('وحدة المخزون','كغ')+packMarkup())+
  field('الكمية الفعلية','qty',x?.qty??0,units.replace("0.001","0.000001"))+field('الحد الأدنى','min',x?.min??0,units)+
- field('تكلفة الوحدة بالدرهم','cost',unitCost(x||{}),amount.replace("0.01","0.000001"))+
+ stockPriceMarkup()+
  (x?adjustmentChoice():''),d=>{
   if(x?!d.notes:!d.name||!d.unit)throw Error('أكمل البيانات المطلوبة');
   if(!x&&raw().some(r=>r.name===d.name))throw Error('المادة موجودة بالفعل');
-  const item={...x,id:x?.id||keyOf('S'),name:x?.name||d.name,unit:x?.unit||d.unit,qty:+d.qty,min:+d.min,cost:+d.cost,version:(x?.version||0)+1};
+  const item={...x,id:x?.id||keyOf('S'),name:x?.name||d.name,unit:x?.unit||d.unit,qty:+d.qty,min:+d.min,version:(x?.version||0)+1};
   if(!x)item.pack=packData(d,item.unit);
+  item.cost=stockEditor.readCost();
   quantity(item.qty,item.unit);quantity(item.min,item.unit);
   const delta=precise(item.qty-(x?.qty||0));
   return movement(x?'adjust':'opening',{notes:d.notes||''},[{id:item.id,delta}], [item]);
  });
  if(!x)bindPack(stockEditor);
+ bindStockPrice(stockEditor,x);
 }
 function linesForm(buy,recipe){
  const available=raw();
