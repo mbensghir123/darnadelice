@@ -30,7 +30,7 @@ function bindPack(form,x){
  const base=()=>x?.unit||e.unit.value;
  function resetUnits(saved){
   const list=[...conversions(base()).keys()];
-  e.packUnit.innerHTML=list.map(u=>opt(u,unitTitle(u),saved||list.at(-1))).join('');
+  e.packUnit.innerHTML=list.map(u=>opt(u,unitTitle(u),saved||(e.outer.value==='كيس'?base():list.at(-1)))).join('');
   e.size.step=e.size.min=base()==='قطعة'?'1':'0.000001';
  }
  function fillInner(saved){
@@ -52,7 +52,7 @@ function bindPack(form,x){
  e.outer.value=p?.outer||'';fillInner(p?.inner);resetUnits(p?.unit);
  e.size.value=p?.size??'';e.count.value=p?.count||1;
  if(!x)e.unit.onchange=()=>{resetUnits();e.size.value='';display()};
- e.outer.oninput=()=>fillInner(e.inner.value);
+ e.outer.oninput=()=>{fillInner(e.inner.value);if(!e.size.value)resetUnits()};
  box.oninput=display;display();
 }
 function editPack(x){
@@ -186,8 +186,7 @@ function bindStockPrice(form,x){
  function update(){
   lastValue=null;options();
   box.querySelector('.costTitle').textContent='ثمن '+unitTitle(select.value)+' بالدرهم';
-  e.qty.parentElement.firstChild.textContent='الكمية الفعلية ('+unitTitle(unit())+')';
-  e.min.parentElement.firstChild.textContent='الحد الأدنى ('+unitTitle(unit())+')';
+  if(e.min)e.min.parentElement.firstChild.textContent='الحد الأدنى ('+unitTitle(unit())+')';
   try{
    const p=packing(),ratios=packRatios(unit(),p);
    if(base!==null)price.value=String(precise(base*ratios.get(select.value)));

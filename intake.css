@@ -1,0 +1,63 @@
+dialog:has(.stockFlow){width:min(94vw,945px);padding:24px;background:linear-gradient(155deg,#fff4cf,#fffcf5 30%,#fcf6e9)}
+dialog:has(.stockFlow) #close{float:left}
+.stockFlow,.stockPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.stockStack,.adjustMenu,.stockAdjust{display:grid;gap:12px;min-width:0}
+.stockFlow fieldset{border:0;margin:0;padding:0;min-width:0}
+.stockStack>section,.stockStack>fieldset,.stockReview{padding:17px;border-radius:20px;border:1px solid #efe4cf;background:white;box-shadow:0 6px 17px #623f1408}
+.stockFlow h3,.stockReview h3{display:flex;align-items:center;gap:9px;font-size:17px;margin:0 0 12px;color:#452518}
+.stockFlow h3 svg,.adjustMenu button svg:first-child{box-sizing:content-box;background:#ffdf79;padding:7px;border-radius:11px}
+.stockFlow :is(input,select),.stockAdjust :is(input,select){width:100%;min-width:0;max-width:100%;padding:10px;margin:4px 0 8px;font-size:15px;background:white}
+.stockFlow label,.stockAdjust label{min-width:0;margin:0}
+.stockFlow .packConfig,.stockFlow .stockPrice{background:none;border:none;padding:0;margin:0;gap:4px}
+.stockFlow .stockPrice{gap:10px;margin-top:9px}
+.stockFlow .packDetails{gap:3px 10px}
+.stockFlow .packDetails label:has([name=inner]):has(+[hidden]){grid-column:1/-1}
+.stockFlow .stockPrice output{grid-template-columns:repeat(auto-fit,minmax(135px,1fr));font-size:13px}
+#details .sourceTile,#details .adjustMenu button{position:relative;display:flex;align-items:center;gap:10px;border:1px solid #ece2d2;padding:11px;border-radius:15px;cursor:pointer;color:#4b2b1c;background:#fff;text-align:right;width:100%;margin:0}
+#details .sourceTile+.sourceTile{margin-top:7px}
+#details .sourceTile:has(:checked),#details .adjustMenu button:hover{background:#fff7da;border-color:#dfa125;box-shadow:inset 0 0 0 1px #f4c353}
+#details .sourceTile input,#details .stockAlert input{width:17px;height:17px;accent-color:#874017;flex:none;margin:0}
+.sourceTile svg,.adjustMenu svg{flex:none;color:#915121}
+.sourceTile span,.adjustMenu span{display:grid;flex:1;gap:3px;font-size:15px}
+.sourceTile small,.adjustMenu small{font-size:13px;color:#755741;font-weight:400}
+#stockCount{margin-top:14px}
+#details #summary:has(.stockReview){background:none;padding:0;border:0;margin:0}
+#details .stockReview{background:linear-gradient(140deg,#e9f8ee,#f4fbf5);border-color:#cee6d7;color:#164e3d}
+#details .stockReview h3{color:#155840;margin-bottom:6px}
+.stockReview h3 svg{background:none;padding:0}
+.stockReview .row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:7px 0;margin:0;font-size:14px;border-color:#d2e9dd}
+.stockReview .row span:last-child{font-weight:bold}
+#details .stockAlert{display:flex;align-items:start;gap:10px;background:#fff1e9;border:1px solid #f8be98;color:#912f15;border-radius:13px;padding:13px;margin-top:10px;font-size:14px}
+#details #configurePack{background:#fff3c9;color:#664018;padding:10px;margin:0}
+@media(max-width:760px){
+dialog:has(.stockFlow){padding:13px}
+.stockFlow{grid-template-columns:minmax(0,1fr);gap:10px}
+.stockStack>section,.stockStack>fieldset,.stockReview{padding:12px}
+.stockFlow .stockPair,.stockFlow .stockPrice,.stockFlow .packDetails{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.stockFlow .stockPrice output{grid-template-columns:1fr}
+.stockFlow label{font-size:14px}
+.stockFlow :is(input,select){padding:9px 5px;font-size:16px}
+}
+@media(max-width:360px){.stockFlow .stockPair,.stockFlow .stockPrice,.stockFlow .packDetails{grid-template-columns:minmax(0,1fr)}}
+
+@media(min-width:761px){
+ dialog:has(.stockFlow){width:min(96vw,1010px);padding:18px 22px}
+ dialog:has(.stockFlow) #details{margin-top:0}
+ dialog:has(.stockFlow) h2{margin:0 0 12px}
+ .stockStack>section,.stockStack>fieldset,.stockFlow .stockReview{padding:12px 15px}
+ .stockFlow h3{margin:0 0 5px;font-size:16px}
+ .stockFlow h3 svg{padding:5px;width:18px;height:18px}
+ .stockFlow :is(input,select){padding:7px 9px;margin:2px 0 5px}
+ .stockFlow label{font-size:14px}
+ #details .sourceTile{padding:7px 10px}
+ #details .sourceTile+.sourceTile{margin-top:5px}
+ #stockCount{margin-top:7px}
+ .stockFlow #stockBill:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 10px;align-items:end}
+ #stockBill h3,#stockBill>label:last-child{grid-column:1/-1}
+ #stockBill .stockPair{display:contents}
+ .stockFlow .stockReview .row{padding:4px 0}
+ .stockFlow .stockStack{gap:10px;align-content:start}
+ dialog:has(.stockFlow) #error:empty{display:none}
+ #details form:has(.stockFlow)>button[type=submit]{margin:12px 0 0;min-height:44px;padding:10px}
+}
+.stockFlow [hidden]{display:none!important}

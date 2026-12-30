@@ -91,24 +91,6 @@ function logOf(x){
 function movement(kind,data,lines,updates){
  return ['moves',{id:keyOf('M'),version:1,created:Date.now(),kind,date:today,...data,lines},updates.map(x=>['stock',x])];
 }
-function stockForm(x){
- const stockEditor=formView(x?'تسوية الجرد · '+esc(x.name):'إضافة مادة',
- (x?'<p>الرصيد الحالي '+x.qty+' '+esc(x.unit)+'</p>':field('اسم المادة','name')+unitChoice('وحدة المخزون','كغ')+packMarkup())+
- field('الكمية الفعلية','qty',x?.qty??0,units.replace("0.001","0.000001"))+field('الحد الأدنى','min',x?.min??0,units)+
- stockPriceMarkup()+
- (x?adjustmentChoice():''),d=>{
-  if(x?!d.notes:!d.name||!d.unit)throw Error('أكمل البيانات المطلوبة');
-  if(!x&&raw().some(r=>r.name===d.name))throw Error('المادة موجودة بالفعل');
-  const item={...x,id:x?.id||keyOf('S'),name:x?.name||d.name,unit:x?.unit||d.unit,qty:+d.qty,min:+d.min,version:(x?.version||0)+1};
-  if(!x)item.pack=packData(d,item.unit);
-  item.cost=stockEditor.readCost();
-  quantity(item.qty,item.unit);quantity(item.min,item.unit);
-  const delta=precise(item.qty-(x?.qty||0));
-  return movement(x?'adjust':'opening',{notes:d.notes||''},[{id:item.id,delta}], [item]);
- });
- if(!x)bindPack(stockEditor);
- bindStockPrice(stockEditor,x);
-}
 function linesForm(buy,recipe){
  const available=raw();
  if(!available.length)return goFirst(2);
@@ -125,16 +107,8 @@ function linesForm(buy,recipe){
   if(new Set(lines.map(l=>l.id)).size!==lines.length)throw Error('اجمع كمية المادة المكررة في سطر واحد');
   if(lines.some(l=>l.amount<=0))throw Error('الكمية صغيرة جداً لوحدة المخزون');
   if(!buy)return ['recipes',{id:d.product,notes:d.notes,lines:lines.map(({id,amount,inputUnit,inputQty,ratio})=>({id,amount,inputUnit,inputQty,ratio})),version:(recipe?.version||0)+1}];
-  if(!d.supplier)throw Error('أدخل اسم المورد');
-  if(d.reference&&moves.some(m=>m.supplier===d.supplier&&m.reference===d.reference))throw Error('الفاتورة مسجلة لهذا المورد');
-  const updates=lines.map(l=>{
-   const x=byId(available,l.id),qty=precise(x.qty+l.amount);
-   return {...x,qty,cost:precise((unitCost(x)*x.qty+l.value)/qty),version:(x.version||0)+1};
-  });
-  const initialPaid=d.initialPaid===''?sum(lines):+d.initialPaid;
-  if(initialPaid>sum(lines))throw Error('المبلغ المدفوع أكبر من الفاتورة');
-  const purchase=movement('purchase',{...d,initialPaid,total:sum(lines)},lines,updates);
-  if(d.reference)purchase[1].id='bill-'+[d.supplier,d.reference].map(t=>encodeURIComponent(t.toLowerCase().trim())).join(':');
+  const purchase=stockPurchase(d,lines,available);
+  reviewPurchase(form,d,lines,available,true);
   return purchase;
  });
  function add(line){measurementLine(form,available,buy,line,preview)}
@@ -149,10 +123,13 @@ function linesForm(buy,recipe){
    el.querySelector('.removeLine').disabled=cards.length===1;
    try{lines.push(el.readLine())}catch{}
   });
-  $('#summary').innerHTML=(buy?'<small>الأداء الجزئي يُسجّل في خانة المدفوع للمورد. أدخل صفر للشراء بالأجل.</small>':'')+row(buy?'مجموع الفاتورة':'تكلفة المواد للوحدة',lines.length===cards.length?money(sum(lines)):'أكمل البيانات');
+  if(buy){
+   if(lines.length!==cards.length){$('#summary').textContent='أكمل بيانات المواد لحساب المجموع';return}
+   reviewPurchase(form,stockData(form),lines,available);
+  }else $('#summary').innerHTML=row('تكلفة المواد للوحدة',lines.length===cards.length?money(sum(lines)):'أكمل البيانات');
  }
  (recipe?.lines||[null]).forEach(add);
- $('#plus').onclick=()=>{add();preview()};form.oninput=preview;preview();
+ $('#plus').onclick=()=>{add();preview()};form.oninput=ev=>{if(ev.target.id!=='stockAck')preview()};preview();
 }
 function produce(id){
  const options=recipes.filter(r=>{const p=byId(products,r.id);return p&&!p.archived});
