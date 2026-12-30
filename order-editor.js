@@ -13,7 +13,7 @@ function editOrder(o={},preset){
  const cart=legacy?field('المنتجات','items',o.items)+field('المجموع شامل التوصيل','total',o.total,amount):'<div id="lines"></div><button type="button" id="plus">＋ إضافة منتج آخر</button>'+field('مصاريف التوصيل','fee',o.fee??0,amount);
  const form=formView(o.id?'تعديل الطلب':'طلب جديد',
  customer+field('تاريخ الطلب','date',o.date||$('#day').value,'type="date" required min="2000-01-01" max="2100-12-31"')+
- '<label>الحالة<select name="status">'+states.map(s=>opt(s,s,o.status)).join('')+'</select></label>'+cart+
+ '<label>الحالة<select name="status">'+(closedSale(o)?[o.status]:states).map(s=>opt(s,s,o.status)).join('')+'</select></label>'+cart+
  field('المدفوع بالدرهم','paid',o.paid??0,amount)+
  accountFields(o)+field('ملاحظات التوصيل','notes',o.notes,'maxlength="300"')+
  '<div id="summary" aria-live="polite"></div>',data=>{
@@ -24,7 +24,9 @@ function editOrder(o={},preset){
   const record={...data,total:sum,fee:+data.fee||0,paid:+data.paid,id:o.id||keyOf('DD'),version:(o.version||0)+1};
   if(!legacy)Object.assign(record,{lines,name:byId(people,data.clientId).name,items:lines.map(l=>l.name+' × '+l.qty+' '+l.unit).join('، ')});
   accountOrder(record,o);
-  return ['orders',record];
+  const extra=settleOrder(record,o);
+  if(record.paid>netSale(record))throw Error('المبلغ المدفوع أكبر من صافي البيع');
+  return ['orders',record,extra];
  });
  function addLine(line){
   const el=document.createElement('div');
@@ -50,8 +52,8 @@ function editOrder(o={},preset){
    if(p)return {id,name:p.name,unit:p.unit,price:p.price,qty:+el.querySelector('input').value};
   }).filter(Boolean);
   const sum=legacy?+form.elements.total.value:round(lines.reduce((s,l)=>s+round(l.price*l.qty),+form.elements.fee.value));
-  form.elements.paid.max=sum;
-  $('#summary').innerHTML=row('المجموع',money(sum))+row('المتبقي',money(round(sum-form.elements.paid.value)));
+  form.elements.paid.max=round(sum-sumBy(returnsOf(o),r=>r.amount));
+  $('#summary').innerHTML=row('المجموع',money(sum))+row('المتبقي',money(round(+form.elements.paid.max-form.elements.paid.value)));
   return {lines,sum};
  }
  if(!legacy){

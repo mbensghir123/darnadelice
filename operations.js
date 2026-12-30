@@ -3,6 +3,22 @@ const precise=v=>Math.round(v*1e6)/1e6;
 const units='type="number" min="0" step="0.001" max="1000000" required';
 const positive=units.replace('min="0"','min="0.001"');
 const raw=()=>stock.filter(x=>!x.finished);
+function supplierPayments(p){
+ return [{date:p.date,value:p.initialPaid??p.total},...moves.filter(m=>m.kind==='settlement'&&m.purchaseId===p.id)];
+}
+function supplierBalance(p){
+ return round(p.total-sumBy(supplierPayments(p),x=>x.value));
+}
+function paySupplier(p){
+ const due=supplierBalance(p),payments=supplierPayments(p);
+ const first=payments.map(x=>x.date).sort().at(-1);
+ formView('دفعة للمورد · '+esc(p.supplier),field('تاريخ الدفع','date',today,dateInput()+' min="'+attr(first)+'"')+
+  field('المبلغ بالدرهم','value',due,'type="number" required step=".01" min=".01" max="'+due+'"'),d=>{
+   if(+d.value<=0||+d.value>due)throw Error('تحقق من مبلغ الدفعة');
+   return ['moves',{id:'pay-'+p.id+'-'+payments.length,kind:'settlement',purchaseId:p.id,date:d.date,
+    value:+d.value,version:1,created:Date.now(),supplier:p.supplier,lines:[]}];
+  });
+}
 const unitCost=x=>Number(x.cost||0);
 const ingredients=r=>r.lines.map(l=>({...byId(stock,l.id),amount:l.amount}));
 const recipeCost=r=>ingredients(r).reduce((s,x)=>s+x.amount*unitCost(x),0);
@@ -14,6 +30,7 @@ function newOperation(){
  return linesForm(page===7);
 }
 function goFirst(target){
+ if(kitchenOnly&&target===3)return show('<p>اطلب من مسؤول التسيير إضافة المنتج أولاً.</p>');
  show('<h2>قبل المتابعة</h2><button id="start">'+({2:'أضف مادة للمخزون',3:'أضف منتجاً',5:'أضف وصفة للمنتج'})[target]+'</button>');
  $('#start').onclick=()=>{dialog.close();$('nav').children[target].click();$('#add').click()};
 }
@@ -38,18 +55,21 @@ function operations(){
    if(inventory)return `<section class="card"><small>${x.finished?'منتج جاهز':'مادة أولية أو تغليف'}</small>${material(x)}
    ${row('تكلفة الوحدة',money(unitCost(x)))}<div class="actions">${button('الحركات','log',i)}${editable?button('تسوية الجرد','adjust',i):''}</div></section>`;
    if(recipe)return `<section class="card"><h2>${esc(name)}</h2><small>مقادير وحدة واحدة · ${esc(product?.unit)}</small>
-   ${ingredients(x).map(l=>row(esc(l.name),l.amount+' '+esc(l.unit))).join('')}
+   ${ingredients(x).map(l=>row(esc(l.name),esc(l.amount)+' '+esc(l.unit))).join('')}
    ${row('تكلفة المواد',money(recipeCost(x)))}${row('هامش قبل المصاريف',money(product?.price-recipeCost(x)))}
    <p>${esc(x.notes)}</p><div class="actions">${editable?button('تعديل','recipe',i)+(product&&!product.archived?button('إنتاج','make',i):''):''}</div></section>`;
    return `<section class="card"><small>${esc(x.date)} · ${esc(x.reference||x.id)}</small><h2>${esc(name)}</h2>
-   ${buy?'':row('الكمية المنتجة',x.qty+' '+esc(x.unit))}
-   ${x.lines.filter(l=>!l.output).map(l=>row(esc(l.name)+' · '+l.amount+' '+esc(l.unit),money(l.amount*l.cost))).join('')}
-   ${row(buy?'إجمالي الشراء':'تكلفة المواد',money(x.total))}<small>${esc(x.notes)}</small></section>`;
+   ${buy?'':row('الكمية المنتجة',esc(x.qty)+' '+esc(x.unit))}
+   ${x.lines.filter(l=>!l.output).map(l=>row(esc(l.name)+' · '+esc(l.amount)+' '+esc(l.unit),money(l.amount*l.cost))).join('')}
+   ${row(buy?'إجمالي الشراء':'تكلفة المواد',money(x.total))}
+   ${buy?row('باقي المورد',money(supplierBalance(x)),ownerMode&&supplierBalance(x)>0?button('تسجيل دفعة','pay',i):''):''}
+   <small>${esc(x.notes)}</small></section>`;
   }).filter(Boolean);
   $('.count').textContent=cards.length;
   $('.tiles').innerHTML=cards.join('')||'<p class="empty card">لا توجد سجلات مطابقة</p>';
   document.querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>{
    const x=list[b.dataset.index];
+   if(b.dataset.task==='pay')return paySupplier(x);
    if(b.dataset.task==='log')return logOf(x);
    if(b.dataset.task==='adjust')return stockForm(x);
    if(b.dataset.task==='recipe')return linesForm(false,x);
@@ -63,7 +83,7 @@ function logOf(x){
  show(title('box',esc(x.name))+row('المتوفر',x.qty+' '+esc(x.unit))+
  (entries.map(m=>{
   const line=m.lines.find(l=>l.id===x.id);
-  const label=({opening:'رصيد أولي',adjust:'جرد',purchase:'شراء',production:'إنتاج'})[m.kind];
+  const label=({opening:'رصيد أولي',adjust:'جرد',purchase:'شراء',production:'إنتاج',sale:'تسليم',return:'إرجاع'})[m.kind];
   return row(esc(m.date)+' · '+label,'<bdi>'+(line.delta>0?'+':'')+line.delta+'</bdi> '+esc(x.unit))+'<small>'+esc(m.notes||m.supplier||m.name)+'</small>';
  }).join('')||'<p>لا توجد حركات مسجلة</p>'));
 }
@@ -79,6 +99,7 @@ function stockForm(x){
   if(x?!d.notes:!d.name||!d.unit)throw Error('أكمل البيانات المطلوبة');
   if(!x&&raw().some(r=>r.name===d.name))throw Error('المادة موجودة بالفعل');
   const item={...x,id:x?.id||keyOf('S'),name:x?.name||d.name,unit:x?.unit||d.unit,qty:+d.qty,min:+d.min,cost:+d.cost,version:(x?.version||0)+1};
+  quantity(item.qty,item.unit);quantity(item.min,item.unit);
   const delta=precise(item.qty-(x?.qty||0));
   return movement(x?'adjust':'opening',{notes:d.notes||''},[{id:item.id,delta}], [item]);
  });
@@ -92,8 +113,10 @@ function linesForm(buy,recipe){
  (buy?supplierChoice()+field('مرجع الفاتورة','reference','','maxlength="60"')+movementDate():
  '<label>المنتج<select required name="product">'+choices.map(p=>opt(p.id,p.name+' · لكل '+p.unit,recipe?.id)).join('')+'</select></label><p>أدخل مقادير وحدة بيع واحدة. تُحوّل الكمية تلقائياً إلى وحدة المخزون.</p>')+
  '<div id="lines"></div><button type="button" id="plus">＋ مادة أخرى</button>'+
+ (buy?field('المدفوع للمورد الآن (اتركه فارغاً للأداء الكامل)','initialPaid','',amount.replace('required','')):'')+
  field('ملاحظات','notes',recipe?.notes,'maxlength="300"')+'<div id="summary"></div>',d=>{
   const lines=read();
+  lines.forEach(l=>quantity(l.amount,l.unit));
   if(new Set(lines.map(l=>l.id)).size!==lines.length)throw Error('اجمع كمية المادة المكررة في سطر واحد');
   if(lines.some(l=>l.amount<=0))throw Error('الكمية صغيرة جداً لوحدة المخزون');
   if(!buy)return ['recipes',{id:d.product,notes:d.notes,lines:lines.map(({id,amount,inputUnit})=>({id,amount,inputUnit})),version:(recipe?.version||0)+1}];
@@ -103,7 +126,11 @@ function linesForm(buy,recipe){
    const x=byId(available,l.id),qty=precise(x.qty+l.amount);
    return {...x,qty,cost:precise((unitCost(x)*x.qty+l.cost*l.amount)/qty),version:(x.version||0)+1};
   });
-  return movement('purchase',{...d,total:sum(lines)},lines,updates);
+  const initialPaid=d.initialPaid===''?sum(lines):+d.initialPaid;
+  if(initialPaid>sum(lines))throw Error('المبلغ المدفوع أكبر من الفاتورة');
+  const purchase=movement('purchase',{...d,initialPaid,total:sum(lines)},lines,updates);
+  if(d.reference)purchase[1].id='bill-'+[d.supplier,d.reference].map(t=>encodeURIComponent(t.toLowerCase().trim())).join(':');
+  return purchase;
  });
  function add(line){
   const el=document.createElement('div');el.className='productLine measured '+(buy?'purch':'');
@@ -137,7 +164,7 @@ function linesForm(buy,recipe){
  function preview(){
   const lines=read();
   $('#summary').innerHTML=lines.filter(l=>l.unit!==l.inputUnit).map(l=>row(esc(l.name),l.amount+' '+esc(l.unit))).join('')+
-   (buy?'<small>الثمن للوحدة المختارة. يُسجّل المبلغ كاملاً كدفعة للمورد عند الاستلام.</small>':'')+row(buy?'مجموع الفاتورة':'تكلفة المواد للوحدة',money(sum(lines)));
+   (buy?'<small>الثمن للوحدة المختارة. أدخل صفر للشراء بالأجل.</small>':'')+row(buy?'مجموع الفاتورة':'تكلفة المواد للوحدة',money(sum(lines)));
  }
  (recipe?.lines||[null]).forEach(add);
  $('#plus').onclick=()=>{add();preview()};form.oninput=preview;preview();
@@ -149,8 +176,11 @@ function produce(id){
  '<label>المنتج<select name="product">'+options.map(r=>opt(r.id,byId(products,r.id).name,id)).join('')+'</select></label>'+
  field('الكمية المنتجة','qty',1,positive)+movementDate()+field('ملاحظات','notes','','maxlength="300"')+'<div id="summary"></div>',d=>{
   const {lines,product,total}=preview();
+  quantity(+d.qty,product.unit);
   const updates=lines.map(l=>{
    const x=byId(stock,l.id);
+   quantity(l.amount,x.unit);
+   if(l.amount<=0)throw Error('راجع دقة الكمية');
    if(x.qty<l.amount)throw Error('كمية غير كافية من '+x.name);
    return {...x,qty:precise(x.qty-l.amount),version:(x.version||0)+1};
   });

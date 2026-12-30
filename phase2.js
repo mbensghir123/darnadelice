@@ -2,7 +2,7 @@ let products=[],clients=[],editable=false,writeRemote=null;
 const states=['جديد','مؤكد','قيد التحضير','جاهز للتسليم','في التوصيل','تم التسليم','ملغى'];
 const dialog=$('dialog');
 const attr=v=>esc(v).replaceAll('"','&quot;');
-const round=v=>Math.round(v*100)/100;
+const round=v=>cents(v)/100;
 const keyOf=prefix=>prefix+'-'+Date.now().toString(36).toUpperCase()+'-'+crypto.randomUUID().slice(0,4);
 const byId=(rows,id)=>rows.find(x=>x.id===id);
 const historyOf=c=>orders.filter(o=>o.clientId===c.id).sort((a,b)=>b.date.localeCompare(a.date));
@@ -29,7 +29,7 @@ function formView(heading,body,submit){
    await writeRemote(key,item,extra);
    if(generation!==session)return;
    if(key==='orders')$('#day').value=item.date;
-   dialog.close();render();
+   dialog.close();if(key==='orders'&&page===1&&item.version===1)render();else refreshView();
   }catch(err){
    error.textContent=err.message==='conflict'?'تغيّرت البيانات. أعد فتح البطاقة.':/^[\u0600-\u06ff]/.test(err.message)?err.message:'تعذّر الحفظ. تحقق من الاتصال والصلاحيات.';
   }finally{button.disabled=false}
@@ -62,7 +62,7 @@ function directory(){
   $('.tools .count').textContent=list.length;
   $('.tiles').innerHTML=list.map((x,i)=>{
    const valid=product?[]:historyOf(x).filter(o=>o.status!=='ملغى');
-   const balance=valid.reduce((s,o)=>s+o.total-o.paid,0);
+   const balance=valid.reduce((s,o)=>s+outstanding(o),0);
    return `<section class="card record"><div class="client"><i>${product?glyph('box'):esc(x.name[0])}</i><span><b>${esc(x.name)}</b><small><bdi>${esc(product?x.category:x.phone||'بدون هاتف')}</bdi></small></span></div>
    ${product?row(money(x.price),'لكل '+esc(x.unit)):row('الطلبات · '+valid.length,'المتبقي '+money(balance))}
    <div class="actions">${editable?'<button data-edit="'+i+'">تعديل</button>':''}${!product?'<button data-history="'+i+'">سجل الطلبات</button>':''}${editable&&!x.archived?'<button data-new="'+i+'">＋ طلب</button>':''}</div></section>`;
@@ -71,7 +71,7 @@ function directory(){
   document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>editOrder({},list[b.dataset.new]));
   document.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>{
    const c=list[b.dataset.history],past=historyOf(c);
-   show('<h2>'+esc(c.name)+'</h2><p>'+esc(c.phone)+' · '+esc(c.address)+'</p>'+row('إجمالي الطلبات غير الملغاة',money(past.reduce((s,o)=>s+(o.status==='ملغى'?0:o.total),0)))+row('المدفوع',money(total(past)))+past.map((o,i)=>'<button class="history" data-past="'+i+'">'+esc(o.date)+' · '+esc(o.status)+' · '+money(o.total)+'</button>').join(''));
+   show('<h2>'+esc(c.name)+'</h2><p>'+esc(c.phone)+' · '+esc(c.address)+'</p>'+row('إجمالي الطلبات غير الملغاة',money(past.reduce((s,o)=>s+(o.status==='ملغى'?0:netSale(o)),0)))+row('المدفوع',money(total(past)))+past.map((o,i)=>'<button class="history" data-past="'+i+'">'+esc(o.date)+' · '+esc(o.status)+' · '+money(o.total)+'</button>').join(''));
    document.querySelectorAll('[data-past]').forEach(el=>el.onclick=()=>detailsOf(past[el.dataset.past]));
   });
  }
@@ -97,10 +97,14 @@ function detailsOf(o){
  const c=byId(clients,o.clientId);
  show(title('bag',esc(o.name),'<bdi>'+esc(o.id)+'</bdi>')+'<p>'+esc(o.date)+' · '+esc(o.status)+'</p>'+
  (c?'<p>'+esc(c.phone)+' '+esc(c.address)+'</p>':'')+
- (o.lines?.map(l=>row(esc(l.name)+' × '+l.qty,money(l.qty*l.price))).join('')||esc(o.items))+
- row('التوصيل',money(o.fee||0))+row('المجموع',money(o.total))+row('المدفوع',money(o.paid))+row('المتبقي',o.status==='ملغى'?'—':money(o.total-o.paid))+
+ (o.lines?.map(l=>row(esc(l.name)+' × '+esc(l.qty)+' '+esc(l.unit),money(l.qty*l.price))).join('')||esc(o.items))+
+ row('التوصيل',money(o.fee||0))+row('المجموع',money(o.total))+(returnsOf(o).length?row('بعد الإرجاع',money(netSale(o))):'')+row('المدفوع',money(o.paid))+row('المتبقي',o.status==='ملغى'?'—':money(outstanding(o)))+
+ returnsOf(o).map(r=>row('إرجاع · '+esc(r.date),money(r.amount),esc(r.reason))).join('')+
+ (closedSale(o)&&!o.tracked?'<p>طلب قديم. راجع تسوية المخزون يدوياً قبل أي إرجاع.</p>':'')+
+ (editable&&o.tracked&&o.lines.some(l=>returnedQty(o,l.id)<l.qty)?'<button id="returnOrder">إرجاع منتجات</button>':'')+
  '<p>'+esc(o.notes)+'</p><div class="actions">'+(editable?'<button id="modify">تعديل الطلب</button>':'')+'<button id="print">طباعة الطلب</button></div>');
- if(editable)$('#modify').onclick=()=>editOrder(o);
+ if(editable){$('#modify').hidden=o.status==='ملغى';$('#modify').onclick=()=>editOrder(o)}
+ if($('#returnOrder'))$('#returnOrder').onclick=()=>returnOrder(o);
  $('#print').onclick=()=>window.print();
 }
 
