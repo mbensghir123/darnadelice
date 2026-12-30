@@ -39,3 +39,8 @@
 .finance .cards .metric:nth-child(8){--art:url(box-art.svg)}
 .finance .cards .metric small{line-height:1.5}
 @media(max-width:540px){.finance .cards .metric:before{width:28%;height:42%}.finance .cards .metric strong{max-width:100%;margin:10px 0 6px}.finance .cards .metric .label{min-height:42px}}
+#keepCash[hidden],#cashPreview:empty{display:none}
+#cashPreview{padding:12px 14px;border-radius:14px;background:#eff8f2;color:#204537;margin:12px 0}
+#cashPreview .row:last-of-type{font-weight:700;border-top:1px solid #bedbca;padding-top:9px}
+#cashPreview small,#closeReview small{display:block;line-height:1.6;margin-top:8px}
+dialog:has(#cashPreview){width:min(500px,96vw)}

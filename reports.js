@@ -10,7 +10,8 @@ function financialSheets(r,t,summary,from,to){
   sheet('المبيعات',['التسليم','الطلب','الزبون','المبلغ','التكلفة'],r.delivered.map(o=>[o.deliveredOn||o.date,o.id,o.name,o.total,o.materialCost])),
   sheet('المرتجعات',['التاريخ','الطلب','قيمة الإرجاع','التكلفة المعكوسة'],r.credits.map(x=>[x.date,x.order.id,x.amount,x.cost])),
   sheet('المعدات والاستثمارات',['التاريخ','النوع','البيان','الحساب','درهم'],funds.filter(x=>['asset','investment'].includes(x.kind)&&x.date<=to).map(x=>[x.date,fundNames[x.kind],x.notes,methodName(x.method),x.value])),
-  sheet('الإغلاقات',['الفترة','حتى','الصندوق','الجرد','الفرق'],closings.filter(x=>x.end>=from&&x.end<=to).map(x=>[x.cycle==='day'?'يومي':'شهري',x.end,x.cash,x.counted,x.diff]))
+  sheet('الإغلاقات',['الفترة','حتى','الصندوق','الجرد','الفرق'],closings.filter(x=>x.end>=from&&x.end<=to).map(x=>[x.cycle==='day'?'يومي':'شهري',x.end,x.cash,x.counted,x.diff])),
+  sheet('ترحيل الصندوق',['حتى','البيان','الخارج','للغد','البنك بعد الإغلاق'],closings.filter(x=>x.end>=from&&x.end<=to&&Object.hasOwn(closingActions,x.action)).map(x=>[x.end,closingActions[x.action],x.outgoing,x.remaining,x.bankAfter]))
  ];
 }
 function saveFinancial(blob,name){

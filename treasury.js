@@ -74,9 +74,35 @@ function fundRows(x){
  if(x.kind==='transfer')return [{...base,value:-x.value},{...base,method:x.method==='cash'?'bank':'cash',value:x.value}];
  return [{...base,value:['deposit','capital'].includes(x.kind)?x.value:-x.value}];
 }
+const closingActions={carry:'ترحيل المبلغ كامل',transfer:'تحويل للبنك',draw:'سحب شخصي'};
+function cashPlan(snapshot,d){
+ const action=d.action;
+ if(!Object.hasOwn(closingActions,action))throw Error('اختر طريقة التصرف في الصندوق');
+ const read=v=>{
+  if(!/^\d+(\.\d{1,2})?$/.test(String(v))||Number(v)>9999999)throw Error('أدخل مبلغاً صحيحاً بالسنتيم');
+  return cents(v);
+ };
+ const counted=read(d.counted),remaining=action==='carry'?counted:read(d.remaining);
+ if(remaining>counted)throw Error('المبلغ المتروك أكبر من الجرد الفعلي');
+ if(action!=='carry'&&remaining===counted)throw Error('اختر الترحيل الكامل إذا لم تخرج أي مبلغ');
+ const outgoing=counted-remaining;
+ return {action,counted:counted/100,diff:(counted-cents(snapshot.cash))/100,
+  remaining:remaining/100,outgoing:outgoing/100,
+  bankAfter:(cents(snapshot.bank)+(action==='transfer'?outgoing:0))/100};
+}
+// Derive all postings from the immutable closing, in the same transaction as the lock.
+// Legacy closings recorded discrepancies for information only.
+function closingRows(x){
+ if(!Object.hasOwn(closingActions,x.action))return [];
+ const result=[];
+ if(x.diff)result.push({date:x.end,method:'cash',type:'تسوية فرق الجرد',desc:x.notes,value:x.diff});
+ if(x.outgoing)result.push(...fundRows({kind:x.action,date:x.end,method:'cash',value:x.outgoing,notes:'إغلاق الصندوق · '+x.end}));
+ return result;
+}
 function treasury(from,to){
  const r=report('0000-01-01',to);
- const rows=[...r.ledger.filter(x=>!x.expense?.voided),...funds.filter(x=>x.date<=to).flatMap(fundRows)]
+ const closed=closings.filter(x=>x.end<=to&&Object.hasOwn(closingActions,x.action));
+ const rows=[...r.ledger.filter(x=>!x.expense?.voided),...funds.filter(x=>x.date<=to).flatMap(fundRows),...closed.flatMap(closingRows)]
   .map(x=>({...x,method:x.method||'unknown'})).sort((a,b)=>b.date.localeCompare(a.date));
  const ledger=rows.filter(x=>x.date>=from);
  const balances=['cash','bank','unknown'].map(key=>{
@@ -85,7 +111,9 @@ function treasury(from,to){
   return [methodName(key),sum(x=>x.date<from),sum(x=>x.date>=from&&x.value>0),Math.abs(sum(x=>x.date>=from&&x.value<0)),sum(()=>true)];
  });
  const account=balances.reduce((s,b)=>s+cents(b[4]),0)/100;
- const grouped=Object.entries(fundNames).map(([k,label])=>[label,sumBy(funds.filter(x=>x.kind===k&&x.date>=from&&x.date<=to),x=>x.value)]);
+ const period=closed.filter(x=>x.end>=from);
+ const grouped=Object.entries(fundNames).map(([k,label])=>[label,round(sumBy(funds.filter(x=>x.kind===k&&x.date>=from&&x.date<=to),x=>x.value)+sumBy(period.filter(x=>x.action===k),x=>x.outgoing))]);
+ grouped.push(['صافي تسويات الجرد',sumBy(period,x=>x.diff)]);
  const clientsDue=r.delivered.map(o=>[o.name,o.id,round(o.total-sumBy(returnsOf(o).filter(x=>x.date<=to),x=>x.amount)-sumBy(paymentsFor(o).filter(x=>x.date<=to),x=>x.value))]).filter(x=>x[2]);
  const suppliers=moves.filter(m=>m.kind==='purchase'&&m.date<=to).map(p=>[p.supplier,p.reference||p.id,round(p.total-sumBy(supplierPayments(p).filter(x=>x.date<=to),x=>x.value))]).filter(x=>x[2]);
  return {balances,account,ledger,grouped,clientsDue,suppliers,unknown:ledger.filter(x=>x.method==='unknown').length};
@@ -94,17 +122,25 @@ function closePeriod(){
  const form=formView('إغلاق الحسابات',
  '<label>الفترة<select name="cycle"><option value="day">إغلاق يومي</option><option value="month">إغلاق شهري</option></select></label>'+
  field('تاريخ الإغلاق','end',endDate,dateInput())+'<div id="closeReview"></div>'+
- field('المبلغ الفعلي في الصندوق','counted','',amount)+field('ملاحظة الجرد','notes','','maxlength="160"')+
+ field('الجرد الفعلي قبل السحب أو التحويل','counted','',amount)+
+ '<label>بعد الجرد<select name="action"><option value="carry">ترحيل المبلغ كامل لليوم الموالي</option><option value="transfer">تحويل الفائض للبنك وترك الفكة</option><option value="draw">سحب شخصي وترك مبلغ في الصندوق</option></select></label>'+
+ '<div id="keepCash">'+field('شحال غتخلي في الصندوق؟','remaining','',amount)+'</div>'+
+ '<div id="cashPreview" aria-live="polite"></div>'+
+ field('ملاحظة الجرد (ضرورية إذا كان فرق)','notes','','maxlength="160"')+
  '<label class="tick"><input type="checkbox" required name="confirm"> أوافق على قفل الحركات حتى نهاية الفترة، بما فيها الأيام السابقة. لا يمكن التراجع.</label>',d=>{
    if(!snapshot||book.revision!==snapshot.revision)throw Error('أعد فتح الإغلاق بعد تحديث الأرصدة');
-   const diff=round(+d.counted-snapshot.cash);
-   if(diff&&!d.notes)throw Error('وضّح سبب الفرق في ملاحظة الجرد');
-   return ['closings',{...snapshot,counted:+d.counted,diff,notes:d.notes,version:1}];
+   const plan=cashPlan(snapshot,sameEnd?{action:'carry',counted:snapshot.cash}:d);
+   if(plan.diff&&!d.notes)throw Error('وضّح سبب الفرق في ملاحظة الجرد');
+   if(!d.confirm)throw Error('أكد الإغلاق بعد مراجعة المبالغ');
+   return ['closings',{...snapshot,...plan,notes:d.notes,version:1}];
  });
- let snapshot;
+ let snapshot,sameEnd;
  function review(){
   const cycle=form.elements.cycle.value,date=form.elements.end.value,month=cycle==='month';
-  const el=$('#closeReview');snapshot=null;
+  const el=$('#closeReview');snapshot=null;sameEnd=false;
+  form.elements.counted.readOnly=form.elements.action.disabled=false;
+  form.elements.counted.value=form.elements.remaining.value=form.elements.notes.value='';
+  form.elements.action.value='carry';
   form.querySelector('[type=submit]').disabled=true;form.elements.confirm.checked=false;
   if(!date||date>today){el.textContent='راجع التاريخ';return}
   const from=month?date.slice(0,8)+'01':date;
@@ -116,16 +152,47 @@ function closePeriod(){
   if(r.missing.length){el.textContent='أكمل تكاليف الطلبات قبل الإغلاق';return}
   snapshot={id,cycle,from,end,revision:book.revision,cash:t.balances[0][4],bank:t.balances[1][4],unknown:t.balances[2][4],income:r.income,profit:r.profit,sales:r.sales,spending:r.spending,payable:r.payable,due:r.closing};
   el.innerHTML=row('القفل إلى غاية',esc(end))+t.balances.map(b=>row(b[0],money(b[4]))).join('')+row('نتيجة الفترة',money(r.profit));
+  sameEnd=closings.some(x=>x.end===end&&Object.hasOwn(closingActions,x.action));
+  if(sameEnd){
+   form.elements.counted.value=snapshot.cash;
+   form.elements.counted.readOnly=form.elements.action.disabled=true;
+   el.innerHTML+='<small>سبق جرد الصندوق لهذا التاريخ. غادي يتسجل ملخص الفترة بلا تكرار التسوية أو السحب.</small>';
+  }
   form.querySelector('[type=submit]').disabled=false;
  }
- form.elements.cycle.onchange=form.elements.end.onchange=review;review();
+ function preview(){
+  const {action,counted,remaining,confirm}=form.elements;
+  confirm.checked=false;
+  remaining.disabled=$('#keepCash').hidden=action.value==='carry';
+  const out=$('#cashPreview');
+  out.replaceChildren();
+  if(!snapshot||!counted.value)return;
+  try{
+   const p=cashPlan(snapshot,{action:action.value,counted:counted.value,remaining:remaining.value});
+   out.innerHTML=row('تسوية فرق الجرد',money(p.diff))+
+    (p.outgoing?row(closingActions[p.action],money(p.outgoing)):'')+
+    row('البنك بعد الإغلاق',money(p.bankAfter))+
+    row('افتتاح الصندوق · '+dateAt(snapshot.end,1),money(p.remaining))+
+    '<small>كتتسجّل الحركات محاسبياً فقط. التحويل البنكي أو السحب كتديرو بنفسك. التسوية ما كتبدّلش الربح التشغيلي.</small>';
+  }catch(e){out.textContent=e.message}
+ }
+ const refresh=()=>{review();preview()};
+ form.elements.cycle.onchange=form.elements.end.onchange=refresh;
+ form.elements.action.onchange=form.elements.counted.oninput=form.elements.remaining.oninput=preview;
+ refresh();
 }
 function renderTreasury(r,summary){
  const t=treasury(startDate,endDate);
  const names=['cash','bank','unknown'];
  const card=(b,i)=>'<div class="wallet '+names[i]+'"><span>'+glyph(names[i])+b[0]+'</span><strong>'+money(b[4])+'</strong><small>افتتاحي '+money(b[1])+'</small><div><bdi>دخول '+money(b[2])+'</bdi><bdi>خروج '+money(b[3])+'</bdi></div></div>';
  const debt=(label,list)=>'<details><summary>'+label+' · '+money(sumBy(list,x=>x[2]))+'</summary>'+list.map(x=>row(esc(x[0])+' · '+esc(x[1]),money(x[2]))).join('')+'</details>';
- const closeList=closings.slice().sort((a,b)=>b.end.localeCompare(a.end)).map(x=>'<details><summary>'+(x.cycle==='day'?'يومي':'شهري')+' · '+esc(x.end)+' · فرق '+money(x.diff)+'</summary>'+row('الجرد الفعلي',money(x.counted))+row('الصندوق',money(x.cash))+row('البنك',money(x.bank))+row('غير محدد',money(x.unknown))+row('نتيجة الفترة',money(x.profit))+row(esc(x.by),esc(x.notes))+'</details>').join('');
+ const closeList=closings.slice().sort((a,b)=>b.end.localeCompare(a.end)).map(x=>'<details><summary>'+(x.cycle==='day'?'يومي':'شهري')+' · '+esc(x.end)+' · فرق '+money(x.diff)+'</summary>'+
+  row('الصندوق قبل الجرد',money(x.cash))+row('الجرد الفعلي',money(x.counted))+
+  (Object.hasOwn(closingActions,x.action)?
+   row('تسوية الجرد',money(x.diff))+row(closingActions[x.action],money(x.action==='carry'?x.remaining:x.outgoing))+
+   row('افتتاح اليوم الموالي',money(x.remaining))+row('البنك بعد الإغلاق',money(x.bankAfter)):
+   row('البنك',money(x.bank))+'<small>إغلاق سابق بدون تسوية تلقائية</small>')+
+  row('غير محدد',money(x.unknown))+row('نتيجة الفترة',money(x.profit))+row(esc(x.by),esc(x.notes))+'</details>').join('');
  const assets=funds.filter(x=>x.date<=endDate&&['asset','investment'].includes(x.kind)).sort((a,b)=>b.date.localeCompare(a.date));
  const register='<details><summary>المعدات والاستثمارات حتى نهاية الفترة · '+money(sumBy(assets,x=>x.value))+'</summary>'+assets.map(x=>row(esc(x.date)+' · '+fundNames[x.kind]+' · '+esc(x.notes),money(x.value))).join('')+'</details>';
  const section=document.createElement('section');section.className='treasury';
