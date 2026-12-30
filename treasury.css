@@ -32,3 +32,10 @@
 .fundDetails{display:grid;gap:5px;background:linear-gradient(120deg,#fff9e9,#fff2c5);border:1px solid #efd598;border-radius:16px;padding:13px 16px;margin-block:12px;color:#482b1f}
 .fundDetails small{color:#735332}
 .fundDetails bdi{font:600 13px/1.6 monospace;color:#175b43;overflow-wrap:anywhere;text-align:right;user-select:all}
+
+.finance .cards .metric:nth-child(5){--base:#ffe3a2;--tint:#fff6dc;--glow:#efbd54;--art:url(purchases.svg);color:#62391c}
+.finance .cards .metric:nth-child(6){--base:#ffc7b9;--tint:#fff0ee;--glow:#ef9e89;--art:url(finance.svg);color:#752f22}
+.finance .cards .metric:nth-child(7){--base:#c7dcff;--tint:#eff7ff;--glow:#8dbdfe;--art:url(production.svg);color:#243f69}
+.finance .cards .metric:nth-child(8){--art:url(box-art.svg)}
+.finance .cards .metric small{line-height:1.5}
+@media(max-width:540px){.finance .cards .metric:before{width:28%;height:42%}.finance .cards .metric strong{max-width:100%;margin:10px 0 6px}.finance .cards .metric .label{min-height:42px}}

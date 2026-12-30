@@ -48,6 +48,8 @@ function report(from,to){
  const bills=expenses.filter(e=>within(e.date));
  const spending=sumBy(bills.filter(e=>!e.voided),e=>e.value);
  const purchases=moves.filter(m=>m.kind==='purchase'&&m.date<=to);
+ const invoiced=sumBy(purchases.filter(m=>within(m.date)),m=>m.total);
+ const consumed=sumBy(moves.filter(m=>m.kind==='production'&&within(m.date)),m=>m.total);
  const supplierLedger=purchases.flatMap(p=>supplierPayments(p).map(x=>({...x,p})));
  const disbursed=supplierLedger.filter(x=>x.value&&within(x.date));
  const bought=sumBy(disbursed,x=>x.value);
@@ -62,16 +64,17 @@ function report(from,to){
   ...disbursed.map(({date,value,p,method})=>({method,type:'شراء',date,desc:p.supplier+' · '+(p.reference||p.id),value:-value})),
   ...bills.map(e=>({method:e.method,type:'مصروف',date:e.date,desc:e.category+' · '+(e.notes||e.id),value:-e.value,expense:e}))
  ].sort((a,b)=>b.date.localeCompare(a.date));
- return {payable,credits,closing,delivered,missing,sales,costs,bills,spending,bought,income,due,ledger,
+ return {invoiced,consumed,operatingPaid:round(bought+spending),payable,credits,closing,delivered,missing,sales,costs,bills,spending,bought,income,due,ledger,
   profit:missing.length?null:round(sales-costs-spending),cash:round(income-bought-spending)};
 }
 function finance(){
  $('#add').textContent='＋ مصروف جديد';
  const r=report(startDate,endDate);
+ const inventoryValue=sumBy(stock,x=>x.qty*unitCost(x));
  const net=r.profit===null?'غير مكتمل':money(r.profit);
  const distribution=groups.map(g=>[g,sumBy(r.bills.filter(e=>!e.voided&&e.category===g),e=>e.value)]).filter(a=>a[1]).sort((a,b)=>b[1]-a[1]);
  const issues=r.missing.map((o,i)=>'<button data-fix="'+i+'">'+esc(o.name)+' · '+esc(o.id)+'</button>').join('');
- const summary=[['صافي المبيعات',r.sales],['رصيد الديون نهاية الفترة',r.closing],['تكلفة المواد المعروفة',r.costs],['المصاريف',r.spending],['نتيجة التشغيل التقديرية',r.profit],['صافي التحصيلات',r.income],['دفعات الموردين',r.bought],['ديون الموردين',r.payable],['صافي الحركة التشغيلية',r.cash],['باقي التحصيل حالياً للطلبات المسلّمة',r.due]];
+ const summary=[['صافي المبيعات',r.sales],['رصيد الديون نهاية الفترة',r.closing],['تكلفة المواد المعروفة',r.costs],['المصاريف الأخرى',r.spending],['مشتريات المخزون بالفاتورة',r.invoiced],['مجموع المدفوعات التشغيلية',r.operatingPaid],['تكلفة المواد المستهلكة في الإنتاج',r.consumed],['قيمة المخزون الحالية · '+today,inventoryValue],['نتيجة التشغيل التقديرية',r.profit],['صافي التحصيلات',r.income],['دفعات الموردين',r.bought],['ديون الموردين',r.payable],['صافي الحركة التشغيلية',r.cash],['باقي التحصيل حالياً للطلبات المسلّمة',r.due]];
  $('#content').innerHTML=`<section class="finance">
  <div class="tools"><select id="period" aria-label="الفترة"><option value="">اختر الفترة</option><option value="day">اليوم</option><option value="month">هذا الشهر</option><option value="year">هذه السنة</option></select>
  <label>من <input type="date" id="from" value="${startDate}" max="${today}"></label>
@@ -82,14 +85,19 @@ function finance(){
  <div class="cards">
  ${metric('cash','نتيجة التشغيل التقديرية',net,r.missing.length?'تكاليف ناقصة · '+r.missing.length:'بعد المواد والمصاريف')}
  ${metric('bag','صافي المبيعات',money(r.sales),'طلبات مسلّمة · '+r.delivered.length)}
- ${metric('time','المصاريف',money(r.spending),'دون مشتريات المخزون')}
  ${metric('box','سيولة التشغيل',money(r.cash),'قبل التمويل والاستثمار والسحب')}
+ ${metric('time','المصاريف الأخرى',money(r.spending),'المصاريف المؤدّاة خارج المخزون')}
+ ${metric('bag','مشتريات المخزون',money(r.invoiced),'فواتير الفترة بما فيها الشراء بالأجل')}
+ ${metric('cash','المدفوعات التشغيلية',money(r.operatingPaid),'دفعات الموردين والمصاريف الأخرى')}
+ ${metric('time','المواد المستهلكة',money(r.consumed),'تكلفة المواد في دفعات الإنتاج')}
+ ${metric('box','قيمة المخزون الحالي',money(inventoryValue),'المواد والمنتجات الجاهزة الآن')}
+
  </div>
  ${issues?'<section class="card warning">تكلفة المواد ناقصة لهاد الطلبات. افتح الطلب وأكمل التكلفة من التعديل باش يتحسب الربح.<div class="actions">'+issues+'</div></section>':''}
  <div class="split"><section class="card">${title('cash','حركة السيولة')}
- ${row('التحصيلات بعد الإرجاعات',money(r.income))}${row('دفعات الموردين',money(r.bought))}${row('المصاريف المؤدّاة',money(r.spending))}${row('صافي الحركة','<b>'+money(r.cash)+'</b>')}
+ ${row('التحصيلات بعد الإرجاعات',money(r.income))}${row('دفعات الموردين',money(r.bought))}${row('المصاريف المؤدّاة',money(r.spending))}${row('مجموع المدفوعات التشغيلية',money(r.operatingPaid))}${row('صافي الحركة','<b>'+money(r.cash)+'</b>')}
  <small>الفواتير القديمة بلا تفاصيل أداء تُعتبر مؤدّاة عند الاستلام. صافي الحركة لا يشمل الرصيد الافتتاحي.</small></section>
- <section class="card">${title('chart','توزيع المصاريف')}
+ <section class="card">${title('chart','توزيع المصاريف الأخرى')}
  ${distribution.map(([g,v])=>'<div class="material">'+row(g,money(v))+'<div class="track"><i style="width:'+100*v/r.spending+'%"></i></div></div>').join('')||'<p>لا توجد مصاريف مؤدّاة</p>'}</section></div>
  <section class="card result">${title('bag','نتيجة الطلبات المسلّمة')}
  ${row('التكلفة المعروفة للمواد',money(r.costs))}${row('الهامش قبل المصاريف',r.missing.length?'غير مكتمل':money(round(r.sales-r.costs)))}
