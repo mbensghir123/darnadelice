@@ -103,7 +103,7 @@ function reset(message=''){
  setDrawer(false);$('#toast').hidden=true;$('#dock').replaceChildren();
  $('#access').hidden=true;$('#access').onclick=null;$('#mode').textContent='';
  $('#google').disabled=false;
- resetFinance();recipes=[];moves=[];products=[];clients=[];writeRemote=null;editable=false;generation++;stops.reverse().forEach(stop=>stop());stops=[];orders=[];stock=[];
+ documentStore=null;resetFinance();recipes=[];moves=[];products=[];clients=[];writeRemote=null;editable=false;generation++;stops.reverse().forEach(stop=>stop());stops=[];orders=[];stock=[];
  $('dialog').close();$('#content').replaceChildren();$('#details').replaceChildren();
  $('#panel').hidden=true;$('#login').hidden=false;$('#notice').textContent=message;
  auth=null;
@@ -133,6 +133,7 @@ $('#google').onclick=async()=>{
  provider.setCustomParameters({prompt:'select_account'});
  const {user}=await a.signInWithPopup(auth,provider);
  const db=f.getFirestore(instance);
+ documentStore=orderDocuments(f,db,user.email);
  writeRemote=(key,item,extra)=>f.runTransaction(db,async tx=>{
   const changes=[[key,item],...extra];
   if(key==='orders'||key==='expenses'){

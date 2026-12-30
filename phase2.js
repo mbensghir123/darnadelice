@@ -103,9 +103,10 @@ function detailsOf(o){
  returnsOf(o).map(r=>row('إرجاع · '+esc(r.date),money(r.amount),esc(r.reason))).join('')+
  (closedSale(o)&&!o.tracked?'<p>طلب قديم. راجع تسوية المخزون يدوياً قبل أي إرجاع.</p>':'')+
  (editable&&o.tracked&&o.lines.some(l=>returnedQty(o,l.id)<l.qty)?'<button id="returnOrder">إرجاع منتجات</button>':'')+
- '<p>'+esc(o.notes)+'</p><div class="actions">'+(editable?'<button id="modify">تعديل الطلب</button>':'')+'<button id="print">طباعة الطلب</button></div>');
+ '<p>'+esc(o.notes)+'</p><div class="actions">'+(editable?'<button id="modify">تعديل الطلب</button>':'')+'<button id="print">الوثائق والطباعة</button>'+(ownerMode?'<button id="changes">سجل التعديلات</button>':'')+'</div>');
  if(editable){$('#modify').hidden=o.status==='ملغى';$('#modify').onclick=()=>editOrder(o)}
  if($('#returnOrder'))$('#returnOrder').onclick=()=>returnOrder(o);
- $('#print').onclick=()=>window.print();
+ $('#print').onclick=()=>documentPanel(o);
+ if($('#changes'))$('#changes').onclick=()=>historyPanel(o);
 }
 
