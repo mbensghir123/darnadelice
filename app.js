@@ -108,14 +108,32 @@ function reset(message=''){
  $('#panel').hidden=true;$('#login').hidden=false;$('#notice').textContent=message;
  auth=null;
 }
-$('#logout').onclick=()=>reset();
+$('#logout').onclick=async()=>{
+ const current=auth;
+ reset('جارٍ تسجيل الخروج…');
+ $('#google').disabled=true;
+ try{
+  await current.signOut();
+  $('#notice').textContent='';
+ }catch{
+  $('#notice').textContent='تعذّر تأكيد تسجيل الخروج. افتح الحساب وأعد المحاولة.';
+ }finally{$('#google').disabled=false}
+};
 
 const sdk='https://www.gstatic.com/firebasejs/11.10.0/firebase-';
 function loadFirebase(){
  return Promise.all(['app','auth','firestore'].map(m=>import(sdk+m+'.js')));
 }
-let libraries=location.protocol==='file:'?null:loadFirebase().catch(()=>null);
-$('#google').onclick=async()=>{
+let firebaseReady;
+async function prepareFirebase(){
+ const [app,a,f]=await loadFirebase();
+ const instance=app.initializeApp(window.firebaseConfig,'session-1');
+ const current=a.getAuth(instance);
+ await current.authStateReady();
+ await a.setPersistence(current,a.browserLocalPersistence);
+ return {a,f,instance,current};
+}
+async function startSession(restore){
  if(!window.firebaseConfig||location.protocol==='file:'){
  $('#notice').textContent='افتح الموقع من رابط الويب لتسجيل الدخول.';return;
  }
@@ -123,15 +141,20 @@ $('#google').onclick=async()=>{
  $('#google').disabled=true;
  $('#notice').textContent='جارٍ التحقق من صلاحية الدخول…';
  try{
- const [app,a,f]=await libraries||await loadFirebase();
- const instance=app.initializeApp(window.firebaseConfig,'session-'+id);
- auth=a.getAuth(instance);
- const currentAuth=auth;
- stops.push(()=>currentAuth.signOut().catch(()=>{}).then(()=>app.deleteApp(instance)).catch(()=>{}));
- await a.setPersistence(auth,a.inMemoryPersistence);
- const provider=new a.GoogleAuthProvider();
- provider.setCustomParameters({prompt:'select_account'});
- const {user}=await a.signInWithPopup(auth,provider);
+ const {a,f,instance,current}=await (firebaseReady??=prepareFirebase().catch(err=>{firebaseReady=null;throw err}));
+ if(id!==generation)return;
+ let user=current.currentUser;
+ if(!restore){
+  const provider=new a.GoogleAuthProvider();
+  provider.setCustomParameters({prompt:'select_account'});
+  ({user}=await a.signInWithPopup(current,provider));
+ }
+ if(id!==generation)return;
+ if(!user)return reset();
+ auth=current;
+ stops.push(a.onAuthStateChanged(current,next=>{
+  if(id===generation&&next?.uid!==user.uid)reset();
+ }));
  const db=f.getFirestore(instance);
  adminApi=managementStore(f,db,user.email);
  documentStore=orderDocuments(f,db,user.email);
@@ -172,8 +195,8 @@ $('#google').onclick=async()=>{
  const fail=()=>{if(id===generation)reset('تعذّر الوصول. تحقق من الاتصال واعتماد البريد الإلكتروني.')};
  const ready=new Set();
  let subscribed=false;
- stops.push(f.onSnapshot(f.doc(db,'users',user.email),snap=>{
- if(id!==generation)return;
+ stops.push(f.onSnapshot(f.doc(db,'users',user.email),{includeMetadataChanges:true},snap=>{
+ if(id!==generation||snap.metadata.fromCache)return;
  if(snap.data()?.active!==true)return fail();
  const owner=snap.data().admin===true;
  const scope=!owner&&snap.data().kitchen===true;
@@ -197,8 +220,9 @@ $('#google').onclick=async()=>{
  for(const key of keys){
  const ref=f.collection(db,key);
  const source=key==='moves'&&!owner&&snap.data().rights?f.query(ref,f.where('kind','in',kinds)):ref;
- stops.push(f.onSnapshot(source,s=>{
- if(id!==generation)return;
+ stops.push(f.onSnapshot(source,{includeMetadataChanges:true},s=>{
+ if(id!==generation||s.metadata.fromCache&&!ready.has(key))return;
+ if(ready.has(key)&&!s.docChanges().length)return;
  const data=s.docs.map(d=>({...d.data(),id:d.id}));
  if(key==='orders')orders=data.sort((a,b)=>b.id.localeCompare(a.id));
  else if(key==='products')products=data;
@@ -218,6 +242,7 @@ $('#google').onclick=async()=>{
  },fail));
  }catch(e){
   const reason={
+   'auth/web-storage-unsupported':'فعّل تخزين بيانات الموقع في المتصفح للاحتفاظ بتسجيل الدخول.',
    'auth/popup-closed-by-user':'أُغلقت نافذة Google قبل إتمام الدخول.',
    'auth/popup-blocked':'اسمح بالنوافذ المنبثقة ثم حاول من جديد.',
    'auth/unauthorized-domain':'عنوان الموقع غير معتمد في إعدادات Firebase.',
@@ -226,5 +251,7 @@ $('#google').onclick=async()=>{
   };
   if(id===generation)reset(reason[e.code]||'تعذّر تسجيل الدخول. تحقق من الاتصال ثم حاول من جديد.');
  }
-};
+}
+$('#google').onclick=()=>startSession(false);
+window.addEventListener('DOMContentLoaded',()=>startSession(true),{once:true});
 
