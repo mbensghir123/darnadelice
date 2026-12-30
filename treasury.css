@@ -28,3 +28,7 @@
  .finance .tools label input{min-width:0;max-width:100%}
 }}
 @media print{.wallet{break-inside:avoid}.wallet bdi{margin:0 10px}.treasury .actions{display:none}}
+
+.fundDetails{display:grid;gap:5px;background:linear-gradient(120deg,#fff9e9,#fff2c5);border:1px solid #efd598;border-radius:16px;padding:13px 16px;margin-block:12px;color:#482b1f}
+.fundDetails small{color:#735332}
+.fundDetails bdi{font:600 13px/1.6 monospace;color:#175b43;overflow-wrap:anywhere;text-align:right;user-select:all}

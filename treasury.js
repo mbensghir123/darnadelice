@@ -30,23 +30,44 @@ async function guardBook(f,db,tx,email,key,item){
  if(key==='funds'){item.by=email;item.at=f.serverTimestamp()}
  tx.set(ref,{revision:state.revision+1,through,...(key==='closings'?{closeId:item.id}:{})});
 }
+const fundCodes={capital:'CAP',deposit:'DEP',draw:'RET',asset:'EQP',investment:'INV',transfer:'TRF'};
+function fundDetails(kind,method,date,token){
+ const account=methodName(method);
+ const descriptions={
+  capital:'إيداع رأس المال الأولي في '+account,
+  deposit:'تمويل إضافي في '+account,
+  draw:'سحب شخصي من '+account,
+  asset:'شراء معدات من حساب '+account,
+  investment:'استثمار من حساب '+account,
+  transfer:'تحويل من '+account+' إلى '+methodName(method==='bank'?'cash':'bank')
+ };
+ return {description:descriptions[kind],reference:date?[fundCodes[kind],date.replaceAll('-',''),token].join('-'):''};
+}
 function fundForm(){
+ const token=crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase();
  const form=formView('حركة مالية',
  '<label>نوع الحركة<select name="kind">'+Object.entries(fundNames).filter(([k])=>k!=='capital'||!byId(funds,'capital')).map(([k,v])=>opt(k,v)).join('')+'</select></label>'+
  field('التاريخ','date',today,dateInput())+methodField('cash','الحساب')+
  field('المبلغ بالدرهم','value','',amount.replace('min="0"','min="0.01"'))+
- field('البيان أو مرجع العملية','notes','','required maxlength="160"')+'<p id="fundHint"></p>',d=>{
-  if(!d.notes||!(+d.value>0))throw Error('أدخل المبلغ والبيان');
-  const id=d.kind==='capital'?'capital':keyOf('F');
-  return ['funds',{...d,value:round(+d.value),id,version:1}];
+ '<output class="fundDetails" aria-live="polite"><small>البيان والمرجع التلقائي</small><strong id="fundDesc"></strong><bdi dir="ltr" id="fundRef"></bdi></output>'+
+ field('ملاحظة أو رقم الوصل (اختياري)','notes','','maxlength="160"')+'<p id="fundHint"></p>',d=>{
+  if(!(+d.value>0))throw Error('أدخل المبلغ');
+  const {description,reference}=fundDetails(d.kind,d.method,d.date,token);
+  if(!reference||!description)throw Error('راجع تاريخ الحركة ونوعها');
+  const id=d.kind==='capital'?'capital':reference;
+  const notes=[description,reference,d.notes].filter(Boolean).join(' · ');
+  return ['funds',{...d,notes,reference,value:round(+d.value),id,version:1}];
  });
  function hint(){
-  const {kind,method}=form.elements;
-  $('#fundHint').textContent=kind.value==='transfer'?'من '+methodName(method.value)+' إلى '+methodName(method.value==='bank'?'cash':'bank'):
+  const {kind,method,date}=form.elements;
+  const {description,reference}=fundDetails(kind.value,method.value,date.value,token);
+  $('#fundDesc').textContent=description;
+  $('#fundRef').textContent=reference;
+  $('#fundHint').textContent=kind.value==='transfer'?'اختَر الحساب الذي سيُخصم منه المبلغ.':
    kind.value==='capital'?'يسجّل مرة واحدة. لتوزيعه على حسابين سجّل المجموع ثم حوّل الجزء المطلوب.':
    'تؤثر هذه الحركة على الرصيد فقط. لا تُخصم من الربح التشغيلي.';
  }
- form.onchange=hint;hint();
+ form.oninput=form.onchange=hint;hint();
 }
 function fundRows(x){
  const base={date:x.date,type:fundNames[x.kind],desc:x.notes,method:x.method};
