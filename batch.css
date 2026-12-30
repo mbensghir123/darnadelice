@@ -1,0 +1,27 @@
+dialog:has(.batchEditor #lines){width:min(960px,95vw);padding:22px;background:linear-gradient(145deg,#fff4cd,#fffaf0 36%,#faf6ee)}
+dialog:has(.batchEditor #lines) #close{float:left}
+dialog:has(.batchEditor #lines) #details{margin-top:0}
+.batchEditor{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:start;gap:16px}
+.batchMain,.batchSide{min-width:0;display:grid;gap:12px}
+.batchMain,.batchSide,.batchEditor .batchTotals,.batchYield{padding:16px;border:1px solid #f0e3d0;background:white;border-radius:20px}
+.batchEditor h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:17px}
+.batchEditor h3 svg{box-sizing:content-box;border-radius:10px;padding:6px;background:#ffe18b;color:#673615}
+.batchEditor label,.batchEditor :is(input,select){min-width:0;width:100%;margin:0}
+.batchEditor :is(input,select){padding:9px;margin-top:4px}
+.batchEditor .batchInfo p,.batchEditor small{font-size:14px;line-height:1.6;color:#775039;margin:6px 0 0}
+.batchEditor .batchYield{background:linear-gradient(125deg,#fff7da,#ffedab);border-color:#efd083}
+.batchYield input{font-size:21px;font-weight:bold}
+.batchEditor #summary{padding:0;background:none;border:none;margin:0}
+.batchEditor .batchTotals{color:#145441;background:#eaf8ef;border-color:#cce7d6}
+.batchTotals h3 svg{background:#cdeeda;color:#18533b}
+.batchEditor .row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;margin:0;padding:9px 0;border-color:#cee7d8;font-size:14px}
+.batchEditor .row span:last-child{font-weight:bold}
+.batchTotals .row:nth-child(3){font-size:17px}
+.batchError{padding:12px;background:#ffede3;color:#a02b14;margin-top:8px;border-radius:12px}
+.batchEditor .measureCard{display:grid;grid-template-columns:1fr;gap:7px;padding:12px;background:#fffdf8}
+.batchEditor .measureCard output{padding:6px 10px;font-size:13px}
+.batchEditor #lines{gap:9px}
+.batchEditor #plus{margin:0}
+.batchEditor [hidden]{display:none!important}
+@media(min-width:870px){.batchSide{position:sticky;top:0}.batchEditor .measureCard{padding:9px;gap:5px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:end}.batchEditor .measureCard output{grid-column:1/-1}.batchEditor .measureHead{grid-template-columns:minmax(0,1fr) 34px;gap:5px}#details .batchEditor .measureCard .removeLine{width:34px}.batchEditor .measureCard :is(select,input){padding:7px 4px}}
+@media(max-width:869px){.batchEditor{grid-template-columns:minmax(0,1fr)}dialog:has(.batchEditor #lines){padding:13px}.batchMain,.batchSide{padding:12px}.batchEditor .measureCard{padding:9px}.batchEditor :is(input,select){font-size:16px}}
